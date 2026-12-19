@@ -1,0 +1,10 @@
+{
+  "order": 270,
+  "namespace": "com.bigsinger.tvlight",
+  "activity": "com.bigsinger.tvlight.MainActivity",
+  "title": "光路反射",
+  "subtitle": "转动银镜，让三束星光各归其位",
+  "minSdk": 19,
+  "prefix": "tvlight",
+  "arcade": true
+}
