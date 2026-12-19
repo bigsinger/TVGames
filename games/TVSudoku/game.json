@@ -1,0 +1,10 @@
+{
+  "order": 190,
+  "namespace": "com.bigsinger.tvsudoku",
+  "activity": "com.bigsinger.tvsudoku.MainActivity",
+  "title": "数独",
+  "subtitle": "落笔推理，解开二十四道题",
+  "minSdk": 19,
+  "prefix": "tvsudoku",
+  "arcade": true
+}
