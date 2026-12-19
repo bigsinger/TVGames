@@ -1,0 +1,10 @@
+{
+  "order": 50,
+  "namespace": "com.bigsinger.tvbrick",
+  "activity": "com.bigsinger.tvbrick.MainActivity",
+  "title": "打砖块",
+  "subtitle": "控制反弹，击碎霓虹核心",
+  "minSdk": 19,
+  "prefix": "tvbrick",
+  "arcade": true
+}
