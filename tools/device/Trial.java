@@ -125,20 +125,10 @@ public class Trial extends Instrumentation {
                 int r=n("row");
                 if(n("jump")==0&&n("cool")==0&&(Boolean)landing.invoke(g,r-1))press('U',35);else sleep(30);
             }
-        }else if(id.equals("TVFish")){
-            for(int i=0;i<170&&n("phase")==2;i++)sleep(40);
-            if(n("phase")==3)press('A',30);
-            for(int i=0;i<330&&n("phase")==4;i++)
-                if(n("tension")<55)press('A',30);else sleep(35);
         }else if(id.equals("TVMemory")){
             int[] b=(int[])field(g,"cards");boolean[] done=(boolean[])field(g,"done");
             for(int i=0;i<b.length;i++)if(!done[i])for(int j=i+1;j<b.length;j++)if(b[j]==b[i]){
                 seek(n("cursor"),i,n("w"));press('A',30);seek(i,j,n("w"));press('A',30);sleep(440);return;
-            }
-        }else if(id.equals("TVLines")){
-            int[] b=(int[])field(g,"b");
-            for(int i=0;i<81;i++)if(b[i]!=0)for(int j:new int[]{i+9,i-9,i+1,i-1})if(j>=0&&j<81&&b[j]==0&&Math.abs(i%9-j%9)<2){
-                seek(n("cur"),i,9);press('A',30);seek(i,j,9);press('A',30);sleep(300);return;
             }
         }else if(id.equals("TVPark")){
             int[] car=(int[])field(g,"car"),axis=(int[])field(g,"axis"),len=(int[])field(g,"len");

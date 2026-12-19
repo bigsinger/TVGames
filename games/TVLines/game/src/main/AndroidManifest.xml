@@ -1,8 +1,0 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
-        <activity android:name="com.bigsinger.tvlines.MainActivity" android:exported="false"
-            android:label="五彩连珠" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
-            android:screenOrientation="sensorLandscape"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize" />
-    </application>
-</manifest>

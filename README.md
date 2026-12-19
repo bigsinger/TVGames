@@ -1,6 +1,6 @@
 # TV Games 电视游戏厅
 
-在 Android 电视、盒子和横屏手机上离线游玩。只装 [TVGames 合集 APK](release/) 就能玩全部 32 款游戏。也可以按[游戏索引](docs/游戏索引.md)中的代号找到独立版。
+在 Android 电视、盒子和横屏手机上离线游玩。只装 [TVGames 合集 APK](release/) 就能玩全部 27 款游戏。也可以按[游戏索引](docs/游戏索引.md)中的代号找到独立版。
 
 ![大厅中的坦克大战、俄罗斯方块和扫雷](docs/images/lobby.jpg)
 
@@ -13,7 +13,7 @@
 | 动作与射击 | [飞机大战](games/TVPlane/使用帮助.md) 自动连射、[打砖块](games/TVBrick/使用帮助.md) 五类砖阵、[星轨弹珠](games/TVMarble/使用帮助.md) 长按寻找同色珠 |
 | 益智 | [推箱子](games/TVSokoban/使用帮助.md) 36 张新地图、[贪吃蛇](games/TVSnake/使用帮助.md) 五种规则、[数独](games/TVSudoku/使用帮助.md) 24 题 |
 | 剧情与探索 | [魔塔 · 守灯人](games/TVTower/使用帮助.md) 十二层剧情、[弹弓拆堡](games/TVSling/使用帮助.md) 三种弹药 |
-| 棋类与问答 | [棋局雅集](games/TVBoard/使用帮助.md) 七个棋种、五档人机难度、[家庭答题](games/TVQuiz/使用帮助.md) 轮流答题 |
+| 棋类 | [棋局雅集](games/TVBoard/使用帮助.md) 七个棋种、五档人机难度 |
 | 原有游戏 | [坦克大战](games/TVTank/使用帮助.md) 支持电脑僚车与双巨车战役。[俄罗斯方块](games/TVTetris/使用帮助.md)与[扫雷](games/TVMinesweeper/使用帮助.md)各有五种新玩法，保留「原版与记录」 |
 
 | 双巨车 | 协同破阵 | 魔塔工坊 |

@@ -91,18 +91,12 @@ TVMemory-2 3400 * @ * @
 TVSudoku-0 280 @ * 370 @
 TVSudoku-1 280 @ * 370 @
 TVSudoku-2 280 @ * 370 @
-TVFill-0 ARA A UULA @ ADDRA @
-TVFill-1 ARA A UULA @ ADDRA @
-TVFill-2 ARA A UULA @ ADDRA @
 TVLink-0 * @ * @
 TVLink-1 * @ * @
 TVLink-2 * @ * @
 TVGem-0 * @ * @
 TVGem-1 * @ * @
 TVGem-2 * @ * @
-TVLines-0 * @ * @
-TVLines-1 * @ * @
-TVLines-2 * @ * @
 TVPipe-0 270 @ * @ 1310 @
 TVPipe-1 270 @ * @ 1310 @
 TVPipe-2 270 @ * @ 1310 @
@@ -127,18 +121,9 @@ TVPong-2 LA U300 540 D380 @ D300 U330 A 1280 @
 TVFrog-0 500 @ * 140 @ 1020 @ 2030 @
 TVFrog-1 500 @ * 140 @ 1020 @ 2030 @
 TVFrog-2 500 @ * 140 @ 1020 @ 2030 @
-TVMaze-0 R 900 D 580 @ L 700 A 380 U 780 @
-TVMaze-1 R 900 D 580 @ L 700 A 380 U 780 @
-TVMaze-2 R 900 D 580 @ L 700 A 380 U 780 @
 TVBurst-0 RR A LL DD 1780 @ UU RR R A LLL DD 2100 @
 TVBurst-1 RR A LL DD 1780 @ UU RR R A LLL DD 2100 @
 TVBurst-2 RR A LL DD 1780 @ UU RR R A LLL DD 2100 @
-TVFish-0 A 420 A 1650 @ * @
-TVFish-1 A 420 A 1650 @ * @
-TVFish-2 A 420 A 1650 @ * @
-TVQuiz-0 RA @ AUA AD A AL A @
-TVQuiz-1 RA @ AUA AD A AL A @
-TVQuiz-2 RA @ AUA AD A AL A @
 TVMinesweeper-0-1 DA RR AA 550 @ DL AA 540 R A 540 @
 TVMinesweeper-0-2 DDA RR AA 550 @ DL AA 540 R A 540 @
 TVMinesweeper-0-3 DDDA RR AA 550 @ DL AA 540 R A 540 @
