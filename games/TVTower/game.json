@@ -1,0 +1,10 @@
+{
+  "order": 120,
+  "namespace": "com.bigsinger.tvtower",
+  "activity": "com.bigsinger.tvtower.MainActivity",
+  "title": "魔塔 · 守灯人",
+  "subtitle": "穿越十二层，找回破碎灯芯",
+  "minSdk": 19,
+  "prefix": "tvtower",
+  "arcade": true
+}
