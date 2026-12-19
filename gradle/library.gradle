@@ -1,0 +1,17 @@
+apply plugin: 'com.android.library'
+
+def info = rootProject.catalog[parent.name]
+android {
+    namespace info.namespace
+    resourcePrefix info.prefix + '_'
+    compileSdk 35
+    defaultConfig {
+        minSdk info.minSdk
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies { testImplementation 'junit:junit:4.13.2' }

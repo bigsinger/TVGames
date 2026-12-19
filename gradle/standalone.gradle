@@ -1,0 +1,17 @@
+apply plugin: 'com.android.application'
+
+def info = rootProject.catalog[project.name]
+android {
+    namespace info.namespace + '.launcher'
+    defaultConfig {
+        applicationId info.applicationId ?: info.namespace
+        minSdk info.minSdk
+        targetSdk info.targetSdk ?: 35
+    }
+}
+dependencies { implementation project(":${project.name}:game") }
+apply from: rootProject.file('gradle/release.gradle')
+
+tasks.matching { it.name == 'assembleRelease' }.configureEach {
+    dependsOn ':hub:assembleRelease'
+}

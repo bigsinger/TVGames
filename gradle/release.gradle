@@ -1,0 +1,97 @@
+// 版本和签名属于安装包，游戏库没有独立发布版本。
+def product = project.name == 'hub' ? 'TVGames' : project.name
+def state = file('version.properties')
+def current = new Properties()
+state.withInputStream { current.load(it) }
+def code = current.getProperty('VERSION_CODE').toInteger() + 1
+def parts = current.getProperty('VERSION_NAME').tokenize('.').collect { it.toInteger() }
+if (code > 1) parts[2]++
+def label = parts.join('.')
+def destination = rootProject.file("release/${product}-release-${label}.apk")
+def previous = rootProject.file("release/${product}-release-${current.getProperty('VERSION_NAME')}.apk")
+
+def envName = product.toUpperCase(Locale.ROOT) + '_SIGNING_PROPERTIES'
+def signingPath = System.getenv(envName)
+if (!signingPath && product == 'TVMinesweeper') signingPath = 'E:/temp/TVMinesweeper/signing.properties'
+def credentials = new Properties()
+if (signingPath && file(signingPath).isFile()) {
+    file(signingPath).withInputStream { credentials.load(it) }
+}
+
+android {
+    compileSdk 35
+    defaultConfig {
+        versionCode code
+        versionName label
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    if (!credentials.isEmpty()) {
+        signingConfigs {
+            externalRelease {
+                storeFile file(credentials.getProperty('storeFile'))
+                storePassword credentials.getProperty('storePassword')
+                keyAlias credentials.getProperty('keyAlias')
+                keyPassword credentials.getProperty('keyPassword')
+                enableV1Signing true
+                enableV2Signing true
+            }
+        }
+    }
+    buildTypes.release {
+        signingConfig credentials.isEmpty() ? signingConfigs.debug : signingConfigs.externalRelease
+    }
+    applicationVariants.configureEach { variant ->
+        if (variant.buildType.name == 'release') {
+            variant.outputs.configureEach { outputFileName = destination.name }
+        }
+    }
+}
+
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach {
+    doFirst {
+        if (signingPath && credentials.isEmpty()) {
+            throw new GradleException("缺少 ${envName} 签名配置，已停止以保护升级兼容性")
+        }
+    }
+}
+
+def apkFile = project.layout.buildDirectory.file("outputs/apk/release/${destination.name}")
+def checkApk = tasks.register('verifyReleaseApk') {
+    dependsOn 'packageRelease'
+    doLast {
+        def apk = apkFile.get().asFile
+        if (destination.exists()) throw new GradleException("目标版本已存在 ${destination.name}")
+        // 比较 APK 的实际签名证书。换电脑或重新生成默认签名时提前阻止误发布。
+        def certificates = rootProject.verifiedSigners(apk)
+        if (previous.isFile() && rootProject.verifiedSigners(previous) != certificates) {
+            throw new GradleException("${product} 与上一版签名不同，请通过 ${envName} 配置原签名")
+        }
+        new java.util.zip.ZipFile(apk).withCloseable { zip ->
+            if (zip.entries().any { item -> item.name.endsWith('.apk') ||
+                    (item.name.endsWith('.so') && !item.name.startsWith('lib/arm64-v8a/')) }) {
+                throw new GradleException("${product} 含有嵌套 APK 或非 arm64 原生库")
+            }
+            if (product == 'TVGames') {
+                def catalogEntry = zip.getEntry('assets/games.json')
+                def ids = catalogEntry ? new groovy.json.JsonSlurper().parse(zip.getInputStream(catalogEntry), 'UTF-8')*.id : []
+                if (ids != rootProject.catalog.keySet().toList() || ids.any { !zip.getEntry("assets/${it}.png") }) {
+                    throw new GradleException('合集目录或封面不完整')
+                }
+            }
+        }
+    }
+}
+
+tasks.matching { it.name == 'assembleRelease' }.configureEach {
+    dependsOn checkApk
+    doLast {
+        destination.parentFile.mkdirs()
+        java.nio.file.Files.copy(apkFile.get().asFile.toPath(),destination.toPath())
+        state.setText("VERSION_CODE=${code}\nVERSION_NAME=${label}\n",'UTF-8')
+        logger.lifecycle("Release ${destination.name} (code ${code})")
+    }
+}

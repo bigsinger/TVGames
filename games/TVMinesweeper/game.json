@@ -1,0 +1,10 @@
+{
+  "order": 30,
+  "namespace": "com.bigsinger.tvminesweeper",
+  "activity": "com.bigsinger.tvminesweeper.ui.GameActivity",
+  "title": "扫雷",
+  "subtitle": "观察数字，排查隐藏地雷",
+  "minSdk": 18,
+  "prefix": "mines",
+  "targetSdk": 28
+}

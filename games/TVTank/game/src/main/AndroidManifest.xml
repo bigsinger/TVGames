@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name="com.bigsinger.tvtank.MainActivity"
+            android:theme="@style/TankTheme"
+            android:label="@string/tank_app_name"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|uiMode"
+            android:screenOrientation="sensorLandscape"
+            android:exported="false" />
+    </application>
+</manifest>

@@ -1,0 +1,47 @@
+pluginManagement {
+    repositories {
+        maven { url = uri('https://maven.aliyun.com/repository/gradle-plugin') }
+        maven { url = uri('https://maven.aliyun.com/repository/google') }
+        maven { url = uri('https://maven.aliyun.com/repository/public') }
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        maven { url = uri('https://maven.aliyun.com/repository/google') }
+        maven { url = uri('https://maven.aliyun.com/repository/public') }
+    }
+}
+
+rootProject.name = 'TVGames'
+include ':hub'
+
+// 一个独立安装入口和一个共享游戏库。新增目录自动进入构建图。
+def games = [:]
+file('games').eachDir { directory ->
+    def descriptor = new File(directory, 'game.json')
+    if (!descriptor.isFile()) return
+    def id = directory.name
+    def info = new groovy.json.JsonSlurper().parse(descriptor, 'UTF-8')
+    if (!(id ==~ /TV[A-Za-z0-9]+/) || id == 'TVGames' ||
+            !info.namespace || !info.activity?.startsWith(info.namespace + '.') ||
+            !info.minSdk || !info.title || !info.subtitle || !info.order ||
+            !(info.prefix ==~ /[a-z][a-z0-9]*/)) {
+        throw new GradleException("无效的游戏配置 ${descriptor}")
+    }
+    def packageId = info.applicationId ?: info.namespace
+    if (packageId == 'com.bigsinger.tvgames' || info.namespace == 'com.bigsinger.tvgames' ||
+            games.keySet().any { it.equalsIgnoreCase(id) } || games.values().any {
+                it.namespace == info.namespace || it.prefix == info.prefix ||
+                        (it.applicationId ?: it.namespace) == packageId
+            }) {
+        throw new GradleException("游戏包名或资源前缀重复 ${id}")
+    }
+    games[id] = info
+    include ":${id}", ":${id}:game"
+    project(":${id}").projectDir = directory
+    project(":${id}:game").projectDir = new File(directory, 'game')
+}
+if (!games) throw new GradleException('games 下至少需要一款游戏')
+gradle.ext.tvGames = games.sort { a,b -> a.value.order <=> b.value.order ?: a.key <=> b.key }

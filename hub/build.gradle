@@ -1,0 +1,64 @@
+apply plugin: 'com.android.application'
+
+def library = rootProject.catalog
+android {
+    namespace 'com.bigsinger.tvgames'
+    defaultConfig {
+        applicationId 'com.bigsinger.tvgames'
+        minSdk library.values().collect { it.minSdk }.max()
+        targetSdk 35
+    }
+}
+apply from: rootProject.file('gradle/release.gradle')
+
+dependencies {
+    library.each { id, info -> implementation project(":${id}:game") }
+    testImplementation 'junit:junit:4.13.2'
+}
+
+def generated = layout.buildDirectory.dir('generated/catalogAssets')
+def generateCatalog = tasks.register('generateCatalog') {
+    inputs.files(library.keySet().collectMany { id -> ['cover.png','game.json','game/src/main/AndroidManifest.xml'].collect { rootProject.file("games/${id}/${it}") } })
+    outputs.dir(generated)
+    doLast {
+        def assets = generated.get().asFile
+        def androidNs = 'http://schemas.android.com/apk/res/android'
+        def parser = javax.xml.parsers.DocumentBuilderFactory.newInstance()
+        parser.setNamespaceAware(true)
+        parser.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        def list = library.collect { id, info ->
+            def folder = rootProject.file("games/${id}")
+            def manifest = parser.newDocumentBuilder().parse(new File(folder, 'game/src/main/AndroidManifest.xml'))
+            def entry = manifest.getElementsByTagName('activity').find {
+                it.getAttributeNS(androidNs,'name') == info.activity
+            }
+            if (!entry || entry.getAttributeNS(androidNs,'exported') != 'false' ||
+                    manifest.getElementsByTagName('category').any {
+                        it.getAttributeNS(androidNs,'name').endsWith('LAUNCHER')
+                    }) {
+                throw new GradleException("检查 ${id} 的内部 Activity，游戏库不应包含桌面入口")
+            }
+            def cover = new File(folder, 'cover.png')
+            def bitmap = javax.imageio.ImageIO.read(cover)
+            if (!bitmap || bitmap.width * 2 != bitmap.height * 3 || bitmap.width > 1440) {
+                throw new GradleException("${id} 封面应为横向 3:2 图片，宽度不超过 1440 像素")
+            }
+            [id:id, title:info.title, subtitle:info.subtitle, activity:info.activity]
+        }
+        project.sync {
+            into assets
+            library.keySet().each { id ->
+                from(rootProject.file("games/${id}/cover.png")) { rename { id + '.png' } }
+            }
+        }
+        new File(assets, 'games.json').setText(groovy.json.JsonOutput.toJson(list), 'UTF-8')
+    }
+}
+android.sourceSets.main.assets.srcDir(generated)
+tasks.named('preBuild').configure { dependsOn generateCatalog }
+tasks.matching { it.name == 'assembleRelease' }.configureEach {
+    dependsOn 'testReleaseUnitTest'
+    dependsOn library.keySet().collect { ":${it}:game:testReleaseUnitTest" }
+    // 仅约束本次选中产品的执行顺序，单发合集不会引入独立版签名任务。
+    mustRunAfter library.keySet().collect { ":${it}:verifyReleaseApk" }
+}

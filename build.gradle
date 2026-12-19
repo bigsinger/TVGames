@@ -1,0 +1,22 @@
+buildscript {
+    repositories {
+        maven { url = uri('https://maven.aliyun.com/repository/google') }
+        maven { url = uri('https://maven.aliyun.com/repository/public') }
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.9.0'
+        classpath 'com.android.tools.build:apksig:8.9.0'
+    }
+}
+
+ext.catalog = gradle.ext.tvGames
+ext.verifiedSigners = { File source ->
+    def result = new com.android.apksig.ApkVerifier.Builder(source).build().verify()
+    if (!result.verified) throw new GradleException("APK 签名校验失败 ${source.name}")
+    result.signerCertificates.toSet()
+}
+tasks.register('releaseAll') {
+    group = 'distribution'
+    description = '发布当前所有独立游戏，并生成一次合集'
+    dependsOn catalog.keySet().collect { ":${it}:assembleRelease" }
+}

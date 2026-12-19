@@ -1,0 +1,9 @@
+apply from: rootProject.file('gradle/standalone.gradle')
+
+android {
+    buildTypes.release {
+        minifyEnabled true
+        shrinkResources true
+        proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+    }
+}

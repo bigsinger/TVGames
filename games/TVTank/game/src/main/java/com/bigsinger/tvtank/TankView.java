@@ -1,0 +1,280 @@
+package com.bigsinger.tvtank;
+
+import android.app.Activity;
+import android.content.res.Configuration;
+import android.graphics.Canvas;
+import android.media.AudioManager;
+import android.media.SoundPool;
+import android.os.SystemClock;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+
+/** 输入、存档和固定步长时钟都在 UI 线程，暂停时没有后台游戏循环。 */
+final class TankView extends View {
+    static final int MENU=0, PLAY=1, PAUSE=2, END=3, CONFIRM=4;
+    enum PauseAction {
+        RESUME("继续作战"), FIRE("自动开火"), SPEED("速度上限"), AUDIO("游戏音效"),
+        MODES("切换模式"), RESTART("重新开始"), EXIT("保存并退出");
+        final String label;
+        PauseAction(String label) { this.label=label; }
+    }
+    static final PauseAction[] PAUSE_OPTIONS=PauseAction.values();
+    static final int ROW_HEIGHT=61;
+    int popupStart() { return page==PAUSE?158:367; }
+    int popupCount() { return page==PAUSE?PAUSE_OPTIONS.length:2; }
+    private static final int DOUBLE_MS=450;
+    private static final long STEP_NS=1_000_000_000L/60;
+    private final Activity activity;
+    private final SaveStore store;
+    private final Screen screen;
+    private final SoundPool sounds;
+    private final int[] clips=new int[7];
+    final Profile profile;
+    int page, row;
+    boolean touch, saved=true;
+    private int direction=-1, held=-1, tap=-1, tapSteps, stickId=-1, fireId=-1;
+    private boolean trigger, shot;
+    private long lastFrame, residue, lastBack=-1000;
+    private float scale, offsetX, offsetY;
+
+    @SuppressWarnings("deprecation")
+    TankView(Activity activity) {
+        super(activity);
+        this.activity=activity;
+        store=new SaveStore(activity);
+        profile=store.read();
+        page=profile.game()==null?MENU:profile.game().ended()?END:PAUSE;
+        screen=new Screen(getResources());
+        touch=(getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK)!=Configuration.UI_MODE_TYPE_TELEVISION
+                && getResources().getConfiguration().touchscreen!=Configuration.TOUCHSCREEN_NOTOUCH;
+        sounds=new SoundPool(6,AudioManager.STREAM_MUSIC,0);
+        int[] ids={R.raw.tank_select,R.raw.tank_shoot,R.raw.tank_impact,R.raw.tank_explode,R.raw.tank_pickup,R.raw.tank_clear,R.raw.tank_defeat};
+        for (int i=0;i<clips.length;i++) clips[i]=sounds.load(activity,ids[i],1);
+        setFocusable(true);
+        setFocusableInTouchMode(true);
+        setClickable(true);
+        setContentDescription("TVTank 坦克大战");
+    }
+
+    private void play(int sound) {
+        if (!profile.audio) return;
+        float volume=sound==Game.HIT?.22f:.68f;
+        sounds.play(clips[sound],volume,volume,1,0,1);
+    }
+
+    private void clearInput() {
+        direction=held=tap=stickId=fireId=-1;
+        tapSteps=0;
+        shot=trigger=false;
+        residue=lastFrame=0;
+    }
+
+    private void change(int next) {
+        page=next; row=0;
+        clearInput(); invalidate();
+    }
+
+    private void save() { saved=store.write(profile); }
+
+    void suspend() {
+        if (page==PLAY || page==CONFIRM) change(PAUSE);
+        lastBack=-1000;
+        save();
+    }
+
+    void release() { sounds.release(); }
+
+    private void exit() { suspend(); activity.finish(); }
+
+    boolean backHint() { return SystemClock.uptimeMillis()-lastBack<DOUBLE_MS; }
+
+    void back() {
+        if (page==CONFIRM) { change(PAUSE); return; }
+        if (backHint()) { exit(); return; }
+        lastBack=SystemClock.uptimeMillis();
+        if (page==PLAY) { change(PAUSE); save(); }
+        else if (page==PAUSE) change(PLAY);
+        else if (page==END) menu();
+        invalidate();
+        postInvalidateDelayed(DOUBLE_MS+10);
+    }
+
+    private void menu() { profile.menu(); change(MENU); save(); }
+
+    private void start(boolean fresh) {
+        profile.open(fresh);
+        change(PLAY);
+        save();
+    }
+
+    private void speed(int step) {
+        profile.speed=(profile.speed+3+step)%3;
+        if (profile.game()!=null) profile.game().speed=profile.speed;
+        save();
+    }
+
+    private void adjust(PauseAction option,int delta) {
+        switch (option) {
+            case FIRE: profile.toggleFire(); save(); break;
+            case SPEED: speed(delta); break;
+            case AUDIO: profile.audio=!profile.audio; save(); break;
+            default: break;
+        }
+    }
+
+    private void select() {
+        lastBack=-1000;
+        play(0);
+        switch (page) {
+            case MENU: start(false); break;
+            case PAUSE:
+                switch (PAUSE_OPTIONS[row]) {
+                    case RESUME: change(PLAY); break;
+                    case MODES: menu(); break;
+                    case RESTART: change(CONFIRM); break;
+                    case EXIT: exit(); break;
+                    default: adjust(PAUSE_OPTIONS[row],1);
+                }
+                break;
+            case CONFIRM:
+                if (row==0) change(PAUSE); else start(true);
+                break;
+            case END:
+                if (row==0) start(true); else menu();
+                break;
+        }
+        invalidate();
+    }
+
+    private void navigate(int d) {
+        lastBack=-1000;
+        int delta=(d==0 || d==3)?-1:1;
+        if (page==MENU) {
+            if (d%2==0) profile.selected=(profile.selected+5+delta)%5;
+            else speed(delta);
+        } else if (page==PAUSE && d%2==1) {
+            adjust(PAUSE_OPTIONS[row],delta);
+        } else {
+            int count=popupCount();
+            row=(row+count+delta)%count;
+        }
+        play(0); invalidate();
+    }
+
+    boolean key(KeyEvent event) {
+        boolean down=event.getAction()==KeyEvent.ACTION_DOWN;
+        boolean first=down && event.getRepeatCount()==0;
+        int d=-1;
+        switch (event.getKeyCode()) {
+            case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE: case KeyEvent.KEYCODE_BUTTON_B:
+                if (first) back();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_W: d=0; break;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_D: d=1; break;
+            case KeyEvent.KEYCODE_DPAD_DOWN: case KeyEvent.KEYCODE_S: d=2; break;
+            case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_A: d=3; break;
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER: case KeyEvent.KEYCODE_BUTTON_A:
+            case KeyEvent.KEYCODE_SPACE: break;
+            default: return false;
+        }
+        if (first && touch) { touch=false; clearInput(); invalidate(); }
+        if (page!=PLAY) {
+            if (first) { if (d<0) select(); else navigate(d); }
+        } else if (d<0) {
+            if (first) trigger=shot=true;
+            if (!down) trigger=false;
+        } else if (first) {
+            held=tap=d; tapSteps=5;
+        } else if (!down && held==d) held=-1;
+        return true;
+    }
+
+    private int stick(float x,float y) {
+        float dx=x-101,dy=y-528;
+        if (dx*dx+dy*dy<13*13) return -1;
+        return Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0);
+    }
+
+    @Override public boolean performClick() {
+        super.performClick();
+        if (page==PLAY) shot=true;
+        else select();
+        return true;
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent event) {
+        if (scale==0) return true;
+        if (!touch) { touch=true; clearInput(); invalidate(); }
+        int action=event.getActionMasked(), idx=event.getActionIndex(), id=event.getPointerId(idx);
+        float x=(event.getX(idx)-offsetX)/scale,y=(event.getY(idx)-offsetY)/scale;
+        if (action==MotionEvent.ACTION_CANCEL) { clearInput(); return true; }
+        if (action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN) {
+            lastBack=-1000;
+            if (page==MENU) {
+                int choice=(int)((y-Screen.FIRST)/Screen.STRIDE);
+                if (x>692 && x<1245 && y>=Screen.FIRST && choice<5) {
+                    profile.selected=choice; performClick();
+                } else if (y>=632) {
+                    if (x>972) { speed(1); play(0); invalidate(); }
+                    else if (x>625) performClick();
+                }
+            } else if (page==PLAY) {
+                if (x<210 && y>385) {
+                    stickId=id; held=tap=stick(x,y); tapSteps=5;
+                } else if (x>1070 && y>388) {
+                    fireId=id; trigger=shot=true;
+                } else if (x>1080 && y<140) { change(PAUSE); save(); }
+            } else if (x>=425 && x<=855) {
+                int start=popupStart();
+                if (y>=start && y<start+popupCount()*ROW_HEIGHT) {
+                    row=(int)((y-start)/ROW_HEIGHT);
+                    if (page==PAUSE && PAUSE_OPTIONS[row]==PauseAction.SPEED && x<640) { speed(-1); play(0); invalidate(); }
+                    else performClick();
+                }
+            }
+        } else if (action==MotionEvent.ACTION_MOVE && stickId>=0) {
+            int i=event.findPointerIndex(stickId);
+            if (i>=0) {
+                held=stick((event.getX(i)-offsetX)/scale,(event.getY(i)-offsetY)/scale);
+                tapSteps=0;
+            }
+        } else if (action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP) {
+            if (id==stickId) { stickId=held=-1; }
+            if (id==fireId) { fireId=-1; trigger=false; }
+        }
+        return true;
+    }
+
+    private void frame() {
+        long now=System.nanoTime();
+        if (lastFrame!=0) residue+=Math.min(now-lastFrame,100_000_000L);
+        lastFrame=now;
+        Game game=profile.game();
+        while (residue>=STEP_NS) {
+            residue-=STEP_NS;
+            direction=held>=0 ? held : tapSteps>0 ? tap : -1;
+            if (tapSteps>0) tapSteps--;
+            int oldLevel=game.level;
+            profile.step(direction,trigger || shot);
+            shot=false;
+            if (game.sound>0) { play(game.sound); game.sound=0; }
+            if (game.ended()) { change(END); save(); break; }
+            if (oldLevel!=game.level) save();
+        }
+    }
+
+    @Override protected void onDraw(Canvas canvas) {
+        if (page==PLAY) frame();
+        scale=Math.min(getWidth()/1280f,getHeight()/720f);
+        offsetX=(getWidth()-1280*scale)/2; offsetY=(getHeight()-720*scale)/2;
+        canvas.drawColor(0xff0c1829);
+        canvas.save();
+        canvas.translate(offsetX,offsetY);
+        canvas.scale(scale,scale);
+        screen.draw(canvas,this,direction,trigger);
+        canvas.restore();
+        if (page==PLAY) postInvalidateOnAnimation();
+    }
+}

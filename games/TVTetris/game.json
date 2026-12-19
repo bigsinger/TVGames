@@ -1,0 +1,10 @@
+{
+  "order": 20,
+  "namespace": "com.bigsinger.tvtetris",
+  "applicationId": "com.bigsinger.tvgames.tetris",
+  "activity": "com.bigsinger.tvtetris.MainActivity",
+  "title": "俄罗斯方块",
+  "subtitle": "旋转拼合，挑战连消纪录",
+  "minSdk": 17,
+  "prefix": "blocks"
+}

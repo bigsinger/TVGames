@@ -1,0 +1,9 @@
+{
+  "order": 10,
+  "namespace": "com.bigsinger.tvtank",
+  "activity": "com.bigsinger.tvtank.MainActivity",
+  "title": "坦克大战",
+  "subtitle": "守卫基地，迎战装甲军团",
+  "minSdk": 19,
+  "prefix": "tank"
+}
