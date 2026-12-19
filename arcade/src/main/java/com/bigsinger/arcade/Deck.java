@@ -256,7 +256,21 @@ final class Deck extends View {
         p.tile(1061,42,180,60,0x213654,10);p.text("Ⅱ   暂停",1151,72,22,W);
         p.label("本局目标",1068,160,20,a,172);
         String goal=game.goals[game.mode];
-        for(int i=0;i<goal.length();i+=8)p.label(goal.substring(i,Math.min(i+8,goal.length())),1068,200+i*4,21,W,172);
+        for(int start=0,row=0;start<goal.length();row++){
+            int end=start,width=0;
+            while(end<goal.length()){
+                int units=goal.charAt(end)<128?1:2;
+                if(width+units>16)break;
+                width+=units;end++;
+            }
+            if(end<goal.length()&&Character.isDigit(goal.charAt(end))){
+                int next=end;
+                while(next>start&&Character.isDigit(goal.charAt(next-1)))next--;
+                if(next>start)end=next;
+            }
+            p.label(goal.substring(start,end),1068,200+row*32,21,W,172);
+            start=end;
+        }
         p.word(game.keys,1150,316,19,SOFT,186,0);
         for(int i=0;i<4;i++){
             boolean active=game.held==i;

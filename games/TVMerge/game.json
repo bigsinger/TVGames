@@ -1,0 +1,10 @@
+{
+  "order": 160,
+  "namespace": "com.bigsinger.tvmerge",
+  "activity": "com.bigsinger.tvmerge.MainActivity",
+  "title": "数字合并",
+  "subtitle": "合成高阶数字，点亮星座",
+  "minSdk": 19,
+  "prefix": "tvmerge",
+  "arcade": true
+}
