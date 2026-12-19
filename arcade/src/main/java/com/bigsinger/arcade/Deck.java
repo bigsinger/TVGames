@@ -1,0 +1,284 @@
+package com.bigsinger.arcade;
+
+import android.annotation.SuppressLint;
+import android.content.*;
+import android.graphics.*;
+import android.media.AudioManager;
+import android.media.SoundPool;
+import android.os.SystemClock;
+import android.util.Base64;
+import android.view.*;
+import java.io.IOException;
+import static com.bigsinger.arcade.Game.*;
+import static com.bigsinger.arcade.P.*;
+
+@SuppressLint("ViewConstructor")
+final class Deck extends View {
+    private static final int MENU=0,PLAY=1,PAUSE=2,OVER=3,RESET=4;
+    private static final String[] END={"再来一局","选择模式","退出游戏"};
+    private static final String[] ASK={"取消","确认重新开始"};
+    private static final String[] ARROWS={"←","↑","→","↓"};
+    private static final int[] X={1087,1149,1211,1149}, H={457,394,457,520};
+    private final PlayActivity host;
+    private final SharedPreferences prefs;
+    private final Surface p=new Surface();
+    private final SoundPool audio=new SoundPool(6,AudioManager.STREAM_MUSIC,0);
+    private final int[] sounds=new int[10];
+    private final String[] pause={"继续游戏","音效","重新开始","选择模式","保存并退出"};
+    private Game game;
+    private int page,focus,best,heldFor,primary=-1,secondary=-1;
+    private boolean muted,failed,blocked;
+    private long last,residual,lastBack,entered;
+    private float zoom,ox,oy;
+    private String slot(){return "run"+game.mode;}
+    Deck(PlayActivity host){
+        super(host);this.host=host;
+        game=host.create();
+        prefs=host.getSharedPreferences("arcade."+game.getClass().getName(),Context.MODE_PRIVATE);
+        muted=prefs.getBoolean("mute",false);
+        int[] ids={com.bigsinger.arcade.R.raw.arc_click,com.bigsinger.arcade.R.raw.arc_shot,com.bigsinger.arcade.R.raw.arc_hit,com.bigsinger.arcade.R.raw.arc_crash,com.bigsinger.arcade.R.raw.arc_gem,
+                com.bigsinger.arcade.R.raw.arc_pop,com.bigsinger.arcade.R.raw.arc_lost,com.bigsinger.arcade.R.raw.arc_win,com.bigsinger.arcade.R.raw.arc_chord,com.bigsinger.arcade.R.raw.arc_jump};
+        for(int i=0;i<ids.length;i++)sounds[i]=audio.load(host,ids[i],1);
+        setFocusableInTouchMode(true);
+        focus=Math.max(0,Math.min(game.modes.length-1,prefs.getInt("mode",0)));
+        if(prefs.getBoolean("resume",false))open(focus,true);
+    }
+    void release(){audio.release();}
+    private void play(int id){
+        if(id>=0&&!muted)audio.play(sounds[id],.65f,.65f,1,0,1);
+    }
+    private void change(int state){
+        game.held=primary=secondary=-1;last=residual=0;
+        focus=state==MENU?game.mode:0;
+        page=state;entered=SystemClock.uptimeMillis();
+        invalidate();
+    }
+    private void open(int mode,boolean restoring){
+        game=host.create();
+        String s=prefs.getString("run"+mode,null);
+        blocked=false;
+        if(s!=null){
+            try{
+                Game old=Game.read(Base64.decode(s,Base64.NO_WRAP),game.getClass());
+                if(old.mode!=mode)throw new IOException();
+                game=old;
+            }catch(Exception e){
+                blocked=!prefs.edit().putString("backup."+mode+"."+System.currentTimeMillis(),s).commit();
+                s=null;
+                android.widget.Toast.makeText(host,blocked?"进度读取失败，已停止写入":"旧进度异常，已备份",1).show();
+            }
+        }
+        if(s==null)game.start(mode,(int)System.nanoTime());
+        best=prefs.getInt("best"+mode,0);
+        change(restoring&&s!=null?PAUSE:PLAY);
+        save();
+    }
+    private boolean save(){
+        if(blocked){failed=true;return false;}
+        if(page==MENU)return true;
+        best=Math.max(game.score,best);
+        SharedPreferences.Editor e=prefs.edit().putInt("mode",game.mode).putInt("best"+game.mode,best)
+                .putBoolean("resume",game.result==0);
+        if(game.result!=0)e.remove(slot());
+        else try{e.putString(slot(),Base64.encodeToString(game.snapshot(),Base64.NO_WRAP));}
+        catch(IOException error){failed=true;return false;}
+        failed=!e.commit();return !failed;
+    }
+    void suspend(){
+        if(page==PLAY||page==RESET)change(PAUSE);
+        if(page==PAUSE)save();
+        audio.autoPause();
+    }
+    private void check(){
+        if(game.sound>=0){play(game.sound);game.sound=-1;}
+        if(game.result!=0&&page==PLAY){change(OVER);save();}
+        invalidate();
+    }
+    private void back(){
+        long now=SystemClock.uptimeMillis();
+        if(page==MENU||page==OVER)host.finish();
+        else if(page==RESET)change(PAUSE);
+        else if(lastBack!=0&&now-lastBack<460){
+            if(save())host.finish();
+        }else if(page==PLAY){change(PAUSE);save();}
+        else change(PLAY);
+        lastBack=now;
+    }
+    void up(int k){if(game.held==k)game.held=-1;}
+    void down(int k){
+        if(k==5){back();return;}
+        lastBack=0;
+        if(page==PLAY){
+            if(k<A){game.held=k;heldFor=0;}
+            game.key(k);check();return;
+        }
+        if(page==OVER&&SystemClock.uptimeMillis()-entered<400)return;
+        if(k!=A){
+            focus=(focus+(k==D||k==R?1:rows()-1))%rows();
+            play(0);invalidate();return;
+        }
+        play(0);
+        if(page==MENU)open(focus,false);
+        else if(page==RESET){
+            if(focus==0)change(PAUSE);
+            else fresh();
+        }else if(page==OVER){
+            if(focus==0)fresh();
+            else if(focus==1)change(MENU);
+            else host.finish();
+        }else switch(focus){
+            case 0:change(PLAY);break;
+            case 1:muted=!muted;prefs.edit().putBoolean("mute",muted).apply();invalidate();break;
+            case 2:change(RESET);break;
+            case 3:if(save()){prefs.edit().putBoolean("resume",false).apply();change(MENU);}break;
+            case 4:if(save())host.finish();break;
+        }
+    }
+    private void fresh(){
+        int m=game.mode;game=host.create();game.start(m,(int)System.nanoTime());
+        change(PLAY);save();
+    }
+    private int rows(){return page==MENU?game.modes.length:page==PAUSE?5:page==RESET?2:3;}
+    private int first(){return page==MENU?376-rows()*45:411-rows()*34;}
+    private int pad(float x,float y){
+        for(int k=0;k<4;k++)if(Math.abs(x-X[k])<31&&Math.abs(y-H[k])<31)return k;
+        return -1;
+    }
+    @Override public boolean onTouchEvent(MotionEvent e){
+        if(zoom<=0)return true;
+        int a=e.getActionMasked(),i=e.getActionIndex(),id=e.getPointerId(i);
+        float x=(e.getX(i)-ox)/zoom,y=(e.getY(i)-oy)/zoom;
+        if(a==MotionEvent.ACTION_CANCEL){
+            primary=secondary=game.held=-1;
+        }else if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_POINTER_UP){
+            if(id==primary){primary=-1;game.held=-1;}
+            if(id==secondary)secondary=-1;
+        }else if(a==MotionEvent.ACTION_DOWN||a==MotionEvent.ACTION_POINTER_DOWN){
+            if(page!=PLAY){
+                if(a!=MotionEvent.ACTION_DOWN)return true;
+                int dy=page==MENU?90:68, idx=(int)((y-first())/dy);
+                if(y>=first()&&idx<rows()&&y<first()+(idx+1)*dy-6
+                        &&x>=(page==MENU?660:398)&&x<(page==MENU?1220:882)){
+                    focus=idx;down(A);
+                }else if(page==MENU&&x<234&&y>600)back();
+            }else if(x>=1040&&y>28&&y<118)down(5);
+            else if(x>=1040&&y>564&&y<686&&secondary<0){secondary=id;down(A);}
+            else if(primary<0){
+                int k=pad(x,y);
+                if(k!=-1){primary=id;down(k);}
+                else if(x>=240&&x<1040&&y>=40&&y<680){
+                    primary=id;game.touch(x-240,y-40,true);check();
+                }
+            }
+        }else if(a==MotionEvent.ACTION_MOVE&&page==PLAY&&(i=e.findPointerIndex(primary))>=0){
+            x=(e.getX(i)-ox)/zoom;y=(e.getY(i)-oy)/zoom;
+            int k=pad(x,y);
+            if(k>=0&&k!=game.held)down(k);
+            else if(k<0){
+                game.held=-1;
+                if(x>=240&&x<1040&&y>=40&&y<680){game.touch(x-240,y-40,false);check();}
+            }
+        }
+        return true;
+    }
+    private void advance(){
+        long n=System.nanoTime();
+        if(last!=0)residual+=Math.min(n-last,100000000);
+        last=n;
+        while(page==PLAY&&residual>=16666667){
+            residual-=16666667;
+            if(game.repeat&&game.held>=0&&++heldFor>=18&&(heldFor-18)%7==0)game.key(game.held);
+            game.tick();check();
+        }
+        if(page==PLAY)postInvalidateOnAnimation();
+    }
+    @Override protected void onDraw(Canvas c){
+        super.onDraw(c);p.c=c;
+        zoom=Math.min(getWidth()/1280f,getHeight()/720f);
+        ox=(getWidth()-zoom*1280)/2;oy=(getHeight()-zoom*720)/2;
+        c.drawColor(0xff070e20);c.save();c.translate(ox,oy);c.scale(zoom,zoom);
+        if(page==MENU)menu();
+        else{
+            if(page==PLAY)advance();
+            playfield(c);
+            if(page!=PLAY)overlay(c);
+        }
+        c.restore();
+    }
+    private void menu(){
+        int a=game.color;
+        p.grad(0x132541,INK);
+        p.rect(660,0,620,720,INK);
+        p.rect(52,52,9,36,a);
+        p.label("TV GAMES    /    "+game.topic,79,70,22,a,530);
+        p.label(game.title,49,136,51,W,560);
+        p.box(48,200,568,382,shade(a,.5f),18);
+        p.c.save();
+        p.c.clipRect(52,204,612,578);
+        p.at(52,204,560f/720);
+        game.cover(p);p.pop();p.c.restore();
+        p.tile(51,616,164,56,0x213657,10);
+        p.text("返回退出",133,644,21,W);
+        p.label("方向键选择   ·   OK 开始",260,644,20,SOFT,355);
+        p.label("选择玩法",669,first()-54,28,W,315);
+        p.word("0"+(focus+1)+"   /   0"+rows(),1210,first()-54,22,a,126,1);
+        for(int i=0;i<rows();i++){
+            boolean on=i==focus;
+            int y=first()+i*90,fg=on?INK:W;
+            p.tile(661,y,556,77,on?a:0x192943,12);
+            p.word(on?"▶":"0"+(i+1),699,y+38,22,on?INK:a,46,0);
+            p.label(game.modes[i],737,y+25,26,fg,330);
+            p.label(game.goals[i],737,y+55,18,on?0x213450:SOFT,452);
+            if(prefs.contains("run"+i))p.word("续玩",1190,y+25,19,fg,84,1);
+        }
+        p.label("最佳成绩     "+prefs.getInt("best"+focus,0),667,first()+rows()*90+33,22,a,500);
+    }
+    private void playfield(Canvas c){
+        int a=game.color;
+        p.box(235,35,810,650,shade(a,.58f),6);
+        c.save();c.translate(240,40);c.clipRect(0,0,800,640);
+        game.paint(p);
+        if(game.notice>0){
+            p.box(133,14,534,43,INK,19);p.word(game.note,400,35,21,Game.Y,512,0);
+        }
+        c.restore();
+        p.rect(35,50,6,30,a);p.label(game.title,53,65,27,W,168);
+        p.label(game.modes[game.mode],35,111,21,a,184);
+        p.box(26,160,188,190,0x122341,14);
+        p.label("得分",44,193,19,SOFT,150);p.label(""+game.score,42,240,41,Game.Y,150);
+        p.label("最佳  "+Math.max(best,game.score),44,308,20,W,153);
+        p.label("第 "+game.level+" 关",34,405,28,a,180);
+        p.label(game.status,34,470,22,W,185);
+        p.label(game.detail,34,516,20,SOFT,185);
+        p.label("游戏时间",34,606,19,SOFT,180);p.label(clock(game.t),34,649,30,W,180);
+        p.tile(1061,42,180,60,0x213654,10);p.text("Ⅱ   暂停",1151,72,22,W);
+        p.label("本局目标",1068,160,20,a,172);
+        String goal=game.goals[game.mode];
+        for(int i=0;i<goal.length();i+=8)p.label(goal.substring(i,Math.min(i+8,goal.length())),1068,200+i*4,21,W,172);
+        p.word(game.keys,1150,316,19,SOFT,186,0);
+        for(int i=0;i<4;i++){
+            boolean active=game.held==i;
+            p.tile(X[i]-28,H[i]-28,56,54,active?a:0x223852,10);
+            p.text(ARROWS[i],X[i],H[i]-2,29,active?INK:W);
+        }
+        p.tile(1060,583,180,79,a,16);
+        p.text("OK",1150,604,18,INK);p.word(game.confirm,1150,637,24,INK,160,0);
+    }
+    private void overlay(Canvas c){
+        c.drawColor(0xbb030719);
+        int a=game.result<0?F:game.color,y=first(),n=rows();
+        p.box(362,y-153,556,n*68+179,shade(a,.55f),18);
+        p.box(365,y-150,550,n*68+173,INK,16);
+        String title=page==PAUSE?"游戏暂停":page==RESET?"重新开始？":game.result==1?"挑战成功":"本局结束";
+        p.text(title,640,y-102,36,a);
+        String sub=page==PAUSE?(failed?"保存失败，请检查空间":"进度已保存  ·  返回键继续"):
+                page==RESET?"当前模式的进度将被替换":game.note+"    得分 "+game.score;
+        p.word(sub,640,y-48,21,W,496,0);
+        pause[1]="音效    "+(muted?"关闭":"开启");
+        String[] items=page==PAUSE?pause:page==RESET?ASK:END;
+        for(int i=0;i<n;i++){
+            p.tile(399,y+i*68,482,56,i==focus?a:0x1a2e4b,9);
+            p.text(items[i],640,y+i*68+28,23,i==focus?INK:W);
+        }
+    }
+}

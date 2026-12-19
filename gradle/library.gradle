@@ -15,3 +15,6 @@ android {
 }
 
 dependencies { testImplementation 'junit:junit:4.13.2' }
+if (info.arcade) {
+    dependencies { implementation project(':arcade') }
+}

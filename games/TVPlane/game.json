@@ -1,0 +1,10 @@
+{
+  "order": 40,
+  "namespace": "com.bigsinger.tvplane",
+  "activity": "com.bigsinger.tvplane.MainActivity",
+  "title": "飞机大战",
+  "subtitle": "穿越群岛，拦截空中舰队",
+  "minSdk": 19,
+  "prefix": "tvplane",
+  "arcade": true
+}

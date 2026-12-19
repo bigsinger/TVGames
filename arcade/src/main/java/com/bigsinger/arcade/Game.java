@@ -1,0 +1,76 @@
+package com.bigsinger.arcade;
+
+import java.io.*;
+import static java.lang.Math.*;
+
+/** 规则层。时间单位为固定的 1/60 秒，持久化限于本应用私有目录。 */
+public abstract class Game implements Serializable {
+    private static final long serialVersionUID=1;
+    public static final int L=0,U=1,R=2,D=3,A=4;
+    public static final int[] DX={-1,0,1,0}, DY={0,-1,0,1};
+    public static final int INK=0x091328, W=0xfff8e3,Y=0xffcd54,M=0x58ebc4,B=0x61cfff,
+            V=0xad91ff,F=0xff676d,O=0xff964b,G=0xa7e365,SOFT=0xa8bfdc;
+    public static final int[] COLORS={F,B,Y,M,V,O,G};
+    public final String title,topic;
+    public final int color;
+    public final String[] modes,goals;
+    public String keys="方向键移动", confirm="确认", detail="", status="", note="";
+    public int mode,t,score,level=1,result,notice;
+    public boolean repeat=false;
+    public transient int held=-1,sound=-1;
+    private int seed=217;
+    public Game(String title,String topic,int color,String[] modes,String[] goals){
+        this.title=title;this.topic=topic;this.color=color;this.modes=modes;this.goals=goals;
+    }
+    public final void start(int m,int s){mode=m;seed=s==0?517:s;init();}
+    public abstract void init();
+    public abstract void key(int k);
+    public void step(){}
+    public void touch(float x,float y,boolean first){if(first)key(A);}
+    public abstract void paint(P p);
+    public abstract void cover(P p);
+    public void tick(){
+        if(result!=0)return;
+        t++;
+        if(notice>0)notice--;
+        step();
+    }
+    public void end(boolean win){
+        if(result==0){result=win?1:-1;fx(win?7:6);}
+    }
+    public void msg(String s){note=s;notice=80;}
+    public void fx(int s){sound=s;}
+    public int rand(int max){
+        seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
+        return (seed&0x7fffffff)%max;
+    }
+    public static float clip(float f,float a,float b){return max(a,min(b,f));}
+    public static float sinf(float a){return (float)sin(a);}
+    public static float cosf(float a){return (float)cos(a);}
+    public static float dist(float x,float y,float a,float b){return (float)hypot(x-a,y-b);}
+    public static String clock(int frames){
+        int s=max(0,frames)/60;return s/60+":"+(s%60<10?"0":"")+s%60;
+    }
+    public byte[] snapshot() throws IOException {
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        try(ObjectOutputStream out=new ObjectOutputStream(bytes)){out.writeObject(this);}
+        return bytes.toByteArray();
+    }
+    public static Game read(byte[] bytes,Class<?> type) throws IOException, ClassNotFoundException {
+        try(ObjectInputStream in=new ObjectInputStream(new ByteArrayInputStream(bytes)){
+            @Override protected Class<?> resolveClass(ObjectStreamClass d)throws IOException,ClassNotFoundException {
+                String n=d.getName().replace("[","");
+                if(n.startsWith("L")&&n.endsWith(";"))n=n.substring(1,n.length()-1);
+                if(!(n.equals(type.getName())||n.startsWith(type.getName()+"$")||n.equals(Game.class.getName())
+                        ||n.equals("java.lang.String")||n.equals("java.util.ArrayList")||n.length()==1))
+                    throw new InvalidClassException(n);
+                return super.resolveClass(d);
+            }
+            @Override protected Class<?> resolveProxyClass(String[] n)throws IOException{throw new InvalidClassException("proxy");}
+        }){
+            Game g=(Game)in.readObject();
+            if(!type.isInstance(g)||g.mode<0||g.mode>=g.modes.length)throw new InvalidObjectException("mode");
+            g.held=-1;g.sound=-1;return g;
+        }
+    }
+}
