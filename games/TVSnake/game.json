@@ -1,0 +1,10 @@
+{
+  "order": 80,
+  "namespace": "com.bigsinger.tvsnake",
+  "activity": "com.bigsinger.tvsnake.MainActivity",
+  "title": "贪吃蛇",
+  "subtitle": "穿梭果园，抢夺金色果实",
+  "minSdk": 19,
+  "prefix": "tvsnake",
+  "arcade": true
+}
