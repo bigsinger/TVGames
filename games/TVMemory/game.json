@@ -1,0 +1,10 @@
+{
+  "order": 180,
+  "namespace": "com.bigsinger.tvmemory",
+  "activity": "com.bigsinger.tvmemory.MainActivity",
+  "title": "果园翻牌",
+  "subtitle": "记住果香，配对整座果园",
+  "minSdk": 19,
+  "prefix": "tvmemory",
+  "arcade": true
+}
