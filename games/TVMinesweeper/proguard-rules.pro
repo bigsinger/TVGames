@@ -4,6 +4,8 @@
     public <init>(android.content.Context, android.util.AttributeSet, int);
 }
 -keep class com.bigsinger.tvminesweeper.game.** { *; }
+-keep class com.bigsinger.tvminesweeper.Play { *; }
+-keep class com.bigsinger.arcade.Game { *; }
 -keep class com.bigsinger.tvminesweeper.tv.DoubleClickDetector { *; }
 -keep class com.bigsinger.tvminesweeper.tv.DoubleClickDetector$* { *; }
 -keep class com.bigsinger.tvminesweeper.ui.*Dialog { *; }

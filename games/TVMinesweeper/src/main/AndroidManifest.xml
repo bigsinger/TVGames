@@ -14,7 +14,10 @@
         android:appCategory="game"
         android:isGame="true"
         tools:targetApi="s">
+        <!-- 兼容原有显式启动和独立设备回归脚本，桌面只展示新版入口。 -->
         <activity android:name="com.bigsinger.tvminesweeper.ui.GameActivity"
+            android:exported="true" tools:replace="android:exported" />
+        <activity android:name="com.bigsinger.tvminesweeper.StudioActivity"
             android:exported="true" tools:replace="android:exported">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
