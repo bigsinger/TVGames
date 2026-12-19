@@ -132,6 +132,7 @@ public final class Play extends Game {
         }
         p.dot(0,0,15,c);p.star(-7,-8,7,W);p.pop();
     }
+    public String visibleState(){return "cursor="+cur+" tiles="+Arrays.toString(b);}
     public void paint(P p){
         p.grad(mode==1?0x753165:mode==2?0x125347:0x1d113b,0x381d4b);
         for(int i=0;i<64;i++){

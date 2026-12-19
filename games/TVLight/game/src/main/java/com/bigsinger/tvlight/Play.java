@@ -34,6 +34,7 @@ public final class Play extends Game {
     };
     static final int[][] TARGET={{25},{12},{24},{15},{22},{9,27},{7,13},{24,18},{23,26},{16,7},{18,16,22},{18,16,27},{14,26,8},{18,14,22},{25,14,20}};
     static final int[] BEAM={M,F,Y},ROW={3,1,5};
+    int spun,spin;
     int[] mirror=new int[49];int cur,tries,delay,stage,hits;
     public void init(){repeat=true;keys="移动光标";confirm="翻转";load();}
 
@@ -73,12 +74,14 @@ public final class Play extends Game {
         if(delay>0)return;
         if(k!=A){cur=next(cur,k);return;}
         if(mirror[cur]==0){msg("请选择有银镜的格子");fx(2);return;}
+        spun=cur;spin=11;
         mirror[cur]=3-mirror[cur];tries++;
         int n=count();fx(n>hits?4:0);hits=n;
         if(n==mode+1){delay=60;fx(8);score+=max(200,1200-tries*15);}
     }
     public void touch(float u,float v,boolean first){int z=hit(u,v);if(first&&z>=0){cur=z;key(A);}}
     public void step(){
+        if(spin>0)spin--;
         status="点亮 "+hits+" / "+(mode+1);detail="翻转 "+tries+" 次";
         if(delay>0&&--delay==0){if(level==5){note="星光归位";end(true);}else{level++;load();}}
     }
@@ -100,7 +103,12 @@ public final class Play extends Game {
             p.bead(104,98+ROW[j]*74,21,BEAM[j]);
             p.ring(x,y,21,6,BEAM[j],lit?W:INK);if(lit)p.star(x,y,13,BEAM[j]);
         }
-        for(int i=0;i<49;i++)if(mirror[i]>0)glass(p,x(i),y(i),mirror[i]==1?1:-1);
+        for(int i=0;i<49;i++)if(mirror[i]>0){
+            float v=i==spun?spin/11f:0;
+            p.push(x(i),y(i),1,-90*v*v*(3-2*v));
+            glass(p,0,0,mirror[i]==1?1:-1);p.pop();
+            if(v>0)p.star(x(i)+21,y(i)-20,14*sinf(v*3.14f),Y);
+        }
     }
     public void cover(P p){
         p.grad(0x152450,0x381b50);

@@ -17,6 +17,7 @@ public final class Play extends Game {
 
     int[] cards;
     boolean[] done;
+    int flip,opened;
     int w,cursor,first=-1,second=-1,timer,preview=179,turn,tries,pairs;
     int[] wins=new int[2];
     public void init(){
@@ -31,10 +32,12 @@ public final class Play extends Game {
     public void key(int k){
         if(k!=A){cursor=((cursor/w+DY[k]+4)%4)*w+(cursor%w+DX[k]+w)%w;fx(0);return;}
         if(preview>0||timer>0||done[cursor]||cursor==first)return;
+        flip=12;opened=cursor;
         if(first<0){first=cursor;fx(5);}
         else{second=cursor;timer=cards[first]==cards[second]?20:55;tries++;fx(timer==20?4:2);}
     }
     public void step(){
+        if(flip>0)flip--;
         if(preview>0){preview--;return;}
         if(timer>0&&--timer==0){
             if(cards[first]==cards[second]){
@@ -65,11 +68,16 @@ public final class Play extends Game {
         for(int i=0;i<cards.length;i++){
             int x=400-s*w/2+i%w*s+6,y=348-s*2+i/w*s+6,z=s-13;
             if(i==cursor)p.box(x-5,y-5,z+10,z+14,Y,13);
-            if(preview>0||done[i]||i==first||i==second){
+            float angle=(i==opened&&flip>0?flip:preview>0&&preview<=12?12-preview:
+                    timer>0&&timer<=12&&(i==first||i==second)&&cards[first]!=cards[second]?12-timer:0)*.2617994f;
+            boolean face=preview>0||done[i]||i==first||i==second;
+            if(angle!=0)p.fold(x+z*.5f,max(.04f,abs(cosf(angle))));
+            if(face&&cosf(angle)>=0){
                 p.tile(x,y,z,z,done[i]?0x98e3b1:W,11);
                 p.fruit(cards[i],x+z/2,y+z/2,z*.83f);
                 if(done[i])p.text("✓",x+16,y+16,18,INK);
             }else back(p,x,y,z);
+            if(angle!=0)p.pop();
         }
     }
     public void cover(P p){

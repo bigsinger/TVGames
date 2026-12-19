@@ -40,4 +40,8 @@ public abstract class PlayActivity extends Activity {
     @Override public void onBackPressed(){deck.down(5);}
     @Override protected void onPause(){deck.suspend();super.onPause();}
     @Override protected void onDestroy(){deck.release();super.onDestroy();}
+    @Override public void dump(String prefix,java.io.FileDescriptor fd,java.io.PrintWriter out,String[] args){
+        super.dump(prefix,fd,out,args);
+        out.println(prefix+(deck!=null?"TVG "+deck.state():"loading"));
+    }
 }

@@ -34,6 +34,7 @@ public final class Play extends Game {
         {{12,31,22,9,1,24,10,27,3,6,14,29},{1,1,1,6,1,6,6,1,1,1,6,6},{2,2,2,3,2,2,2,2,2,3,3,2}}
     };
     static final int[] BEST={6,8,10,10,11,12,14,14,15,15,17,19,21,22,23};
+    int drift,tween,rolling;
     int[] car,axis,len;int cur,pick=-1,stage,delay;String trail="";
     public void init(){repeat=true;load();}
 
@@ -58,12 +59,14 @@ public final class Play extends Game {
         int edge=car[i]+(d<0?0:axis[i]*(len[i]-1));
         int z=next(edge,(d<0?0:2)+(axis[i]==1?0:1));
         if(edge==z||at(z)>=0){fx(2);return;}
+        drift=-d;tween=9;rolling=i;
         car[i]+=d*axis[i];cur=car[i];trail+=(char)(i*2+(d>0?1:0));fx(5);
         if(car[0]==16){score+=max(100,1000-20*(trail.length()-BEST[stage]));delay=55;fx(8);}
     }
     void undo(){
         int n=trail.length();if(n==0)return;
         int a=trail.charAt(n-1),i=a/2;trail=trail.substring(0,n-1);
+        drift=a%2==0?-1:1;tween=9;rolling=i;
         car[i]+=(a%2==0?1:-1)*axis[i];cur=car[i];pick=-1;fx(0);
     }
     public void key(int k){
@@ -83,6 +86,7 @@ public final class Play extends Game {
         else{cur=z;pick=at(z)==pick?-1:at(z);}
     }
     public void step(){
+        if(tween>0)tween--;
         keys=pick<0?"移动光标":axis[pick]==1?"左右挪车":"上下挪车";confirm=pick>=0?"松开":at(cur)<0?"撤销":"选车";
         status=trail.length()+" 步";detail="最少 "+BEST[stage]+" 步";
         if(delay>0&&--delay==0){if(level==5){note="车库畅通";end(true);}else{level++;load();}}
@@ -102,7 +106,8 @@ public final class Play extends Game {
         for(int i=0;i<4;i++)p.poly(M,678+i*23,230,693+i*23,260,678+i*23,290);
         for(int i=0;i<car.length;i++){
             int a=car[i];
-            p.push(x(a)+(axis[i]==1?-38:0)+(i==0&&delay>0?(55-delay)*3:0),y(a)+(axis[i]==6?-38:0),1,axis[i]==1?0:90);
+            float v=i==rolling?tween/9f:0,shift=88*drift*v*v*(3-2*v);
+            p.push(x(a)+(axis[i]==1?-38+shift:0)+(i==0&&delay>0?(55-delay)*3:0),y(a)+(axis[i]==6?-38+shift:0),1,axis[i]==1?0:90);
             if(i==pick)p.box(-5,-42,len[i]*88-2,84,M,14);
             vehicle(p,i==0?F:COLORS[1+i%6],len[i]);p.pop();
         }

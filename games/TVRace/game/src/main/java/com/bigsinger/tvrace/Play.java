@@ -6,30 +6,37 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
-    @Override public String guide(){return "按住上前进，左右转向，松开方向键停车。下或 OK 刹车。\n环道中左切内圈，右切外圈。避开红车，追上金星车。\n海岸和沙漠的白点显示当前位置，彩点标记前方车流。";}
+    @Override public String guide(){return "自动巡航，左右压弯。上键加速，松开回到巡航。下或 OK 制动。\n环道中左切内圈，右切外圈。避开红车，追上金星车。\n海岸和沙漠的白点显示当前位置，彩点标记前方车流。";}
     @Override public int instrument(){return MOTOR;}
     private static final long serialVersionUID=1;
     public Play(){
         super("极速公路","公路车队",O,
               new String[]{"海岸摩托","星标环道","沙漠拉力"},
-              new String[]{"行驶时间八十秒内抵达渡轮","俯瞰三车道，接应六辆星标车","穿越两千米沙海，挑战无碰撞"});
+              new String[]{"自动巡航，八十秒内抵达渡轮","俯瞰三车道，接应六辆星标车","穿越两千米沙海，挑战无碰撞"});
     }
 
     float pos,speed,meters,bank;int lane,brake,boost,inv,life=3,meet,seen;
     float[] road={130,237,344,451,558};int[] tracks={0,-1,1,0,-1};boolean[] gold=new boolean[5],used=new boolean[5];
-    int running;
+    int running,drift,kick,streak;
+    static final String CONTROL="左右转向 · 上加速";
+    public String visibleState(){return "kmh="+(int)(speed*142)+" meters="+(int)meters+" lane="+lane;}
+    public float engine(){return speed;}
     transient int touchDirection=0;
-    public void restored(){resetInput();speed=0;keys="按住方向键行驶";}
+    public void restored(){resetInput();keys=CONTROL;}
     public void resetInput(){touchDirection=0;}
     public void releaseTouch(){touchDirection=0;}
-    public void init(){confirm="制动";keys="按住方向键行驶";gold[1]=true;}
+    public void init(){confirm="制动";keys=CONTROL;gold[1]=true;}
     public void key(int k){
-        if(k==A||k==D){speed=0;brake=18;boost=0;fx(5);return;}
+        if(k==A||k==D){brake=26;kick=boost=0;fx(5);return;}
         brake=0;
-        if(k==U&&speed==0)fx(1);
+        if(k==U){kick=27;fx(1);}
         if(k==L||k==R){
-            if(mode==1){lane=max(-1,min(1,lane+DX[k]));fx(0);}
-            else pos=clip(pos+DX[k]*.21f,-1.34f,1.34f);
+            float before=mode==1?lane:pos;
+            if(mode==1)lane=max(-1,min(1,lane+DX[k]));
+            else pos=clip(pos+DX[k]*.22f,-1.34f,1.34f);
+            if(before!=(mode==1?lane:pos)){
+                bank=DX[k]*17;drift=20;fx(0);
+            }
         }
     }
     public void touch(float u,float v,boolean first){
@@ -40,24 +47,26 @@ public final class Play extends Game {
     float curve(){return mode==1?0:sinf(meters*.009f)*.7f+sinf(meters*.021f)*.3f;}
     public void step(){
         int input=held>=0?held:touchDirection-1;
-        boolean moving=brake==0&&(input==U||input==L||input==R);
+        boolean stop=input==D||input==A||brake>0;
         if(brake>0)brake--;
-        if(!moving)speed=0;
-        else{
-            if(inv>0)inv--;if(boost>0)boost--;
-            if(++running%155==78)fx(9);
-            speed=min(boost>0?1.23f:mode==1?.88f:1.02f,speed+.074f);
-        }
+        if(inv>0)inv--;
+        if(boost>0)boost--;
+        if(drift>0)drift--;
+        if(kick>0)kick--;
+        float cruise=mode==1?.56f:.76f;
+        float target=stop?0:boost>0?1.23f:input==U||kick>0?(mode==1?.94f:1.08f):cruise;
+        speed+=clip(target-speed,stop?-.063f:-.013f,.024f);
+        if(speed>0)running++;
         float last=pos;
         if(mode==1)pos+=clip(lane-pos,-.106f,.106f);
         else{
             float dir=input==L?-1:input==R?1:0;
-            pos=clip(pos+dir*.039f-curve()*.009f*speed,-1.34f,1.34f);
+            pos=clip(pos+dir*.041f-curve()*.005f*speed,-1.34f,1.34f);
             if(abs(pos)>1.22f)speed*=.977f;
         }
-        bank=bank*.78f+(pos-last)*130;
+        bank=clip(bank*.84f+(pos-last)*92,-25,25);
         status="车况 "+life+" / 3";detail=mode==1?"接应 "+meet+" / 6":mode==0?"余 "+clock(4800-running):"超越 "+seen;
-        if(!moving)return;
+        if(speed==0)return;
         meters+=speed;
         for(int i=0;i<5;i++){
             road[i]-=speed*(mode==1?.82f:1);
@@ -65,12 +74,17 @@ public final class Play extends Game {
                 used[i]=true;
                 if(gold[i]){score+=320;meet++;boost=66;fx(4);msg("接应成功  +320");}
                 else if(inv==0){
-                    inv=85;speed=.22f;brake=26;boost=0;fx(3);
+                    inv=95;speed=.27f;brake=18;boost=kick=streak=0;fx(3);
                     if(--life==0){note="行驶 "+(int)meters+" 米";end(false);return;}
                 }
             }
+            if(!used[i]&&road[i]<-8&&!gold[i]){
+                used[i]=true;
+                if(abs(pos-tracks[i])<.88f&&inv==0){
+                    int award=75*min(4,++streak);score+=award;fx(2);msg("擦身超车 ×"+min(4,streak)+"  +"+award);
+                }else{fx(9);streak=0;}
+            }
             if(road[i]<-36){
-                if(!used[i]&&!gold[i]&&abs(pos-tracks[i])<.84f){fx(2);score+=75;}
                 road[i]+=600;tracks[i]=rand(3)-1;used[i]=false;gold[i]=++seen%3==0;
                 score+=50;level=1+seen/8;
             }
@@ -136,9 +150,10 @@ public final class Play extends Game {
         if(speed==0||inv%10<7)marker(p,meters,pos,M,true,false);
         p.text("接应星标车    "+meet+" / 6",400,262,28,Y);
         p.text((int)meters+"  米    ·    第 "+(1+(int)meters/600)+" 圈",400,313,23,W);
-        p.text(speed==0?"按上行驶，松开停车":"左切内圈  ·  右切外圈",400,362,21,M);
-        p.text("绿色是你    ·    避开红车",400,390,16,SOFT);
+        p.text((int)(speed*142)+" km/h   ·   "+drive(),400,362,21,M);
+        p.text("左切内圈   ·   右切外圈   ·   避开红车",400,390,16,SOFT);
     }
+    String drive(){return speed==0||brake>0?"制动":boost>0?"星标冲刺":kick>0||speed>.83f?"加速":"巡航";}
     public void paint(P p){
         if(mode==1){stadium(p);return;}
         p.grad(mode==0?0x439ed7:0xc37045,0xffcf93);
@@ -178,6 +193,15 @@ public final class Play extends Game {
         }
         if(speed==0||inv%10<7){
             p.at(mid(.81f)+pos*239,568,1);
+            if(speed>.87f)for(int j=0;j<12;j++){
+                int side=(j&1)==0?1:-1;
+                float x=side*(90+j*26),y=-164+(t*11+j*73)%190;
+                p.line(x,y,x*1.17f,y+30,2,boost>0?Y:M);
+            }
+            if(drift>0)for(int i=0;i<7;i++){
+                float d=(20-drift+i*4)%20;
+                p.oval(-bank*d*.29f-9+i*3,d*1.7f,3+d*.36f,2+d*.2f,i%2==0?SOFT:W);
+            }
             bike(p,bank);p.pop();
         }
         int distance=mode==0?3100:2000;
@@ -188,7 +212,7 @@ public final class Play extends Game {
             p.dot(108+584*(meters+road[i])/distance,40,5,gold[i]?Y:F);
         p.dot(108+584*min(1,meters/distance),40,9,W);
         p.box(115,581,570,47,INK,18);
-        p.text((int)(speed*142)+" km/h       "+(int)meters+(" / "+distance)+" m       "+(speed==0?"按住方向键行驶":boost>0?"加速":"巡航"),400,604,22,W);
+        p.text((int)(speed*142)+" km/h       "+(int)meters+(" / "+distance)+" m       "+drive(),400,604,22,W);
     }
     public void cover(P p){
         p.grad(0x273359,0xffab60);p.dot(480,151,99,Y);p.poly(0x242638,240,211,480,211,777,488,-77,488);

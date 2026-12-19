@@ -6,7 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
-    @Override public String guide(){return "先选电脑难度。跟随棋盘亮点选落点，选中的棋子再按一次可取消。\n围棋在顶行再按上可停手。飞行棋先掷骰，再切换可动棋子。\n终局可用左右逐手复盘。";}
+    @Override public String guide(){if(mode==3)return "先选己方棋子，再选亮点落子。红方先行，从右侧一路起算。\n最右列再按右，进入棋谱。上下翻页，左或 OK 回棋盘。\n终局左右逐手复盘。";return "先选电脑难度。跟随棋盘亮点选落点，选中的棋子再按一次可取消。\n围棋在顶行再按上可停手。飞行棋全员待飞可掷三次，1 或 6 起飞。\n终局可用左右逐手复盘。";}
     @Override public int instrument(){return WOOD;}
     private static final long serialVersionUID=1;
     public Play(){
@@ -17,6 +17,28 @@ public final class Play extends Game {
     static final String[] LEVELS={"入门","简单","中级","困难","大师"};
     static final String[] STYLE={"轻松试走，熟悉规则","优先争取眼前收益","兼顾落点与防守","预防威胁，争夺要点","强化局面评估与反击"};
     int[] board,history;
+    int attempts;
+    transient int movingPlane,airTime;
+    transient float launchX,launchY;
+    transient boolean reading;
+    transient int offset;
+    transient ArrayList<String> lines;
+    transient int slideFrom=-1,slide;
+    static final int ROWS=10;
+    String notation(int hand){
+        if(lines==null)lines=new ArrayList<>();
+        while(lines.size()<hand){
+            int n=lines.size();
+            lines.add(Notation.move(positions.get(n),positions.get(n+1)));
+        }
+        return lines.get(hand-1);
+    }
+    void page(int step){
+        int rounds=((winner>=0?review:count)+1)/2;
+        offset=max(0,min(max(0,rounds-ROWS),offset+step*ROWS));
+        reading=true;fx(0);hud();
+    }
+    void closeBook(){reading=false;offset=0;fx(0);hud();}
     int w,h,turn=1,cursor,last=-1,count,think,winner=-1,review;
     int selected=-1,difficulty=2,roll,passes,skip,flash,promote=-1,promotion,quiet;
     boolean choosing=true,passFocus;
@@ -87,10 +109,11 @@ public final class Play extends Game {
     int[] previous(){int n=positions.size();return n<2?null:positions.get(n-2);}
     void hud(){
         if(choosing){status="单人对弈";detail="电脑  ·  "+LEVELS[difficulty];keys="上下选择难度";confirm="开始棋局";return;}
+        if(reading){status="查看棋谱";detail="上下翻页";confirm="回棋盘";return;}
         if(winner>=0){status=note;detail="复盘 "+review+" / "+count;keys="左右逐手复盘";confirm="查看结算";return;}
         keys=mode==4?"顶行再上可停手":mode>=5?"方向键切换":"方向键定位";
         confirm=promote>=0?"升变":mode==5?(roll==0?"掷骰":"起飞 / 移动"):passFocus?"停手":royal()||mode==6?(selected<0?"选子":"落子"):"落子";
-        status=turn==2?"电脑思考":skip>0?"本轮停飞":royal()&&chess().check(board,1)?"正在被将军":"轮到你了";
+        status=turn==2?"电脑思考":skip>0?(attempts>0?"准备重掷":"本轮停飞"):royal()&&chess().check(board,1)?"正在被将军":"轮到你了";
         detail=LEVELS[difficulty]+"   第 "+(count+1)+" 手";
         if(mode==5)detail=LEVELS[difficulty]+"   到港 "+Flight.arrived(board,1)+" : "+Flight.arrived(board,2);
         if(mode==6)detail=LEVELS[difficulty]+"   入营 "+Star.finished(board,1)+" : "+Star.finished(board,2);
@@ -151,6 +174,8 @@ public final class Play extends Game {
         boolean take=board[z]!=0;
         quiet=take||abs(board[f])==Royal.P?0:quiet+1;
         board=r.moved(board,f,z,promotion);record(z);
+        slideFrom=f;slide=12;
+        if(take)fx(3);
         boolean check=r.check(board,-s);
         if(r.moves(board,-s,null)==0){finish(check||mode==3?turn:0,check?"将死":"困毙");return;}
         int times=0;
@@ -203,15 +228,24 @@ public final class Play extends Game {
         if(Star.finished(board,turn)==10){finish(turn,"全员入营");return;}
         next(false);
     }
+    boolean waiting(){
+        for(int i=4*(turn-1);i<turn*4;i++)if(board[i]!=-1)return false;
+        return true;
+    }
     void dice(){
         roll=1+rand(6);fx(9);
         for(int i=4*(turn-1);i<turn*4;i++)if(Flight.advance(board[i],roll)>=0){
-            cursor=i;if(turn==2)think=28;hud();return;
+            attempts=0;cursor=i;if(turn==2)think=28;hud();return;
         }
+        if(waiting()&&++attempts<3){
+            skip=27;msg("掷出 "+roll+"  ·  还可试 "+(3-attempts)+" 次");hud();return;
+        }
+        attempts=0;
         skip=42;msg("掷出 "+roll+"  ·  没有可飞的飞机");hud();
     }
     void fly(int f){
         if(Flight.advance(board[f],roll)<0){msg("换一架飞机");return;}
+        movingPlane=f;launchX=x(f);launchY=y(f);airTime=20;
         int[] old=board;board=Flight.move(old,f,roll);record(f);
         int n=roll;roll=0;
         if(Flight.arrived(board,turn)==4){finish(turn,"全部抵达");return;}
@@ -256,8 +290,10 @@ public final class Play extends Game {
         }else place(mode==1?flipChoice(2,difficulty):five());
     }
     public void step(){
+        if(slide>0)slide--;
         if(flash>0)flash--;
-        if(skip>0&&--skip==0){roll=0;next(false);}
+        if(airTime>0)airTime--;
+        if(skip>0&&--skip==0){roll=0;next(attempts>0);}
         else if(think>0&&--think==0)cpu();
     }
     boolean[] targets(){
@@ -280,6 +316,11 @@ public final class Play extends Game {
             else{difficulty=(difficulty+5+d)%5;fx(0);}
             hud();return;
         }
+        if(mode==3&&reading){
+            if(k==U||k==D)page(k==U?1:-1);else closeBook();
+            return;
+        }
+        if(mode==3&&winner<0&&k==R&&cursor%9==8&&selected<0){page(0);return;}
         if(winner>=0){
             if(k==A){end(winner!=2);return;}
             review=max(0,min(count,review+d));board=positions.get(review).clone();last=-1;fx(0);hud();return;
@@ -326,6 +367,8 @@ public final class Play extends Game {
             int n=(int)((y-143)/81);
             if(x>=145&&x<=655&&y>=143&&n<5){difficulty=n;key(A);}return;
         }
+        if(mode==3&&x>=568){if(reading&&y>220&&y<440)closeBook();else page(y<320?1:-1);return;}
+        if(reading)closeBook();
         if(winner>=0){key(x<400?L:R);return;}
         if(turn!=1||skip>0)return;
         if(promote>=0){
@@ -354,7 +397,7 @@ public final class Play extends Game {
         int k=0;for(int j=i/4*4;j<i;j++)if(board[j]==v)k++;
         return x+(horizontal?k%2:k/2)*14;
     }
-    float x(int i){return mode==6?400+(i%25-12)*27:mode==5?flightPos(i,true):400+(i%w-(w-1)*.5f)*scale();}
+    float x(int i){return mode==6?400+(i%25-12)*27:mode==5?flightPos(i,true):(mode==3?300:400)+(i%w-(w-1)*.5f)*scale();}
     float y(int i){return mode==6?320+(i/25-8)*35:mode==5?flightPos(i,false):322+(i/w-(h-1)*.5f)*scale();}
     void stone(P p,float x,float y,float r,int side){
         int c=side==1?0x182336:0xfff3dd;
@@ -392,9 +435,15 @@ public final class Play extends Game {
         for(int j=-1;j<=1;j+=2)for(int i=0;i<5;i++)p.dot(400,320+j*(223-32*i),14,j>0?M:O);
         p.box(340,274,120,92,INK,17);p.text(roll>0?""+roll:"掷骰",400,320,37,Y);
         p.text("我方",68,140,23,M);p.text("电脑",732,140,23,O);
-        p.text("1 或 6 起飞",246,312,20,W);p.text("同色跃进",555,312,20,W);
+        p.text("1 或 6 起飞",246,312,20,W);
+        if(waiting())p.text("全员待飞  ·  最多三掷",400,398,18,SOFT);p.text("同色跃进",555,312,20,W);
         for(int i=0;i<8;i++){
             float x=x(i),y=y(i);
+            if(i==movingPlane&&airTime>0){
+                float v=airTime/20f;v=v*v*(3-2*v);
+                x+=(launchX-x)*v;y+=(launchY-y)*v-37*sinf(v*3.141593f);
+                p.oval(x,y+16+25*sinf(v*3.141593f),13,5,INK);
+            }
             if(i==cursor&&roll>0&&skip==0)p.dot(x,y,24+2*sinf(t*.13f),Y);
             p.push(x,y,1,i<4?0:180);p.dot(0,0,17,INK);
             p.poly(i<4?M:O,0,-17,4,-4,15,3,15,7,4,4,3,10,8,15,-8,15,-3,10,-4,4,-15,7,-15,3,-4,-4);
@@ -403,6 +452,28 @@ public final class Play extends Game {
         if(roll>0&&skip==0&&turn==1){
             p.text(Flight.advance(board[cursor],roll)<0?"不可飞":"选中 "+(cursor+1)+" 号",400,623,19,Y);
         }
+    }
+    public String visibleState(){
+        if(choosing)return "difficulty="+difficulty;
+        return "moves="+count+" cursor="+cursor+
+            (mode==3&&count>0?" last="+notation(count):"");
+    }
+    void book(P p){
+        int end=winner>=0?review:count;
+        int rounds=(end+1)/2,start=max(0,rounds-ROWS-offset);
+        p.box(569,66,230,515,reading?Y:0x365469,16);
+        p.box(572,69,224,509,INK,14);
+        p.text("棋谱   ·   "+rounds+" 回合",684,100,22,W);
+        p.text("我方",646,141,18,0xff9583);p.text("电脑",744,141,18,M);
+        for(int i=0;i<ROWS&&i+start<rounds;i++){
+            int hand=2*(i+start)+1,y=179+36*i;
+            if(hand+1>=end)p.box(577,y-16,214,32,0x294462,8);
+            p.text(""+(i+start+1),596,y,15,SOFT);
+            p.text(notation(hand),646,y,18,0xff9583);
+            if(hand<end)p.text(notation(hand+1),744,y,18,M);
+        }
+        if(end==0)p.text("红方先行",684,314,21,SOFT);
+        p.text(reading?"↑ ↓ 翻页   OK 返回":winner>=0?"跟随复盘":"最右列按 → 翻谱",684,550,17,reading?Y:SOFT);
     }
     void grid(P p){
         float s=scale();
@@ -428,25 +499,34 @@ public final class Play extends Game {
             for(int j=0;j<h;j++)p.line(x(0),y(j*w),x(w-1),y(j*w),2,line);
             if(mode==3){
                 for(int z:new int[]{3,66}){p.line(x(z),y(z),x(z+20),y(z+20),2,line);p.line(x(z+2),y(z),x(z),y(z+20),2,line);}
-                p.text("楚 河                 汉 界",400,322,24,line);
+                p.text("楚 河                 汉 界",300,322,24,line);
+                for(int k=0;k<9;k++){
+                    p.text(Notation.digit(true,9-k),x(k),622,19,Y);
+                    p.text(Notation.digit(false,k+1),x(k),18,18,SOFT);
+                }
+                book(p);
             }else for(int j:new int[]{2,w-3})for(int i:new int[]{2,w-3})p.dot(x(i),y(j*w),5,line);
         }
         for(int i=0;i<n;i++){
             if(mode==6&&!Star.ok(i))continue;
             float x=x(i),y=y(i);
-            boolean focus=i==cursor&&turn==1&&!passFocus&&winner<0;
+            boolean focus=!reading&&i==cursor&&turn==1&&!passFocus&&winner<0;
             if(mode==6)p.dot(x,y,16,i<100?0x49736b:i>=325?0x685544:0x112334);
             if(focus||selected==i){
                 float r=(mode==6?22:s*.48f);
                 p.box(x-r,y-r,2*r,2*r,INK,8);p.box(x-r+2,y-r+2,2*r-4,2*r-4,focus?Y:M,7);
             }
             if(board[i]!=0){
+                if(royal()&&last==i&&slide>0&&slideFrom>=0){
+                    float v=slide/12f;v=v*v*(3-2*v);
+                    x+=(x(slideFrom)-x)*v;y+=(y(slideFrom)-y)*v;
+                }
                 if(mode==6)p.bead(x,y,15,board[i]==1?M:O);
                 else if(mode==0)chessman(p,board[i],x,y,1);
                 else if(mode==3){
                     int ink=board[i]>0?0xb52b24:INK;
                     p.ring(x,y,23,3,ink,0xffe3af);
-                    p.text(""+(board[i]>0?" 帅仕车相马兵炮":" 将士车象马卒炮").charAt(abs(board[i])),x,y,29,ink);
+                    p.text(Notation.piece(board[i]),x,y,29,ink);
                 }else stone(p,x,y,s*.39f,board[i]);
             }else if(mode==1&&flips(i,1,false)>0&&turn==1&&winner<0)p.text(""+flips(i,1,false),x,y,22,focus?INK:M);
             if(hit!=null&&hit[i])p.ring(x,y,9,3,INK,M);

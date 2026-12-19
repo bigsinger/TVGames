@@ -63,4 +63,39 @@ public class PlayTest {
             assertTrue("mode "+m,p.count>=2||m==5);
         }
     }
+    @Test public void chineseScoresSurviveReopen() throws Exception {
+        Play g=new Play();g.start(3,3);g.key(Game.A);
+        g.royalMove(70,67,2);g.royalMove(7,24,2);
+        Play restored=(Play)Game.read(g.snapshot(),Play.class);restored.restored();
+        assertEquals("炮二平五",restored.notation(1));
+        assertEquals("马８进７",restored.notation(2));
+        restored.cursor=8;restored.key(Game.R);assertTrue(restored.reading);
+        restored.key(Game.A);assertFalse(restored.reading);assertEquals(2,restored.count);
+    }
+    @Test public void chineseFilesAndAmbiguity(){
+        int[] b=new int[90];b[40]=b[58]=3;b[4]=-1;
+        Royal r=new Royal(true);
+        assertEquals("前车进四",Notation.move(b,r.moved(b,40,4,2)));
+        assertEquals("后车平六",Notation.move(b,r.moved(b,58,57,2)));
+        b[31]=b[40]=b[58]=6;
+        assertEquals("中兵平四",Notation.move(b,r.moved(b,40,41,2)));
+        b[1]=-3;assertEquals("车２进６",Notation.move(b,r.moved(b,1,55,2)));
+    }
+    @Test public void takeoffRetriesAreLimitedAndPersist() throws Exception {
+        boolean found=false;
+        for(int seed=1;seed<=128&&!found;seed++){
+            Play g=new Play();g.start(5,seed);g.key(Game.A);
+            g.key(Game.A);if(g.attempts!=1)continue;
+            Play q=(Play)Game.read(g.snapshot(),Play.class);q.restored();
+            for(int i=0;i<27;i++)q.tick();
+            assertEquals(1,q.turn);assertEquals(0,q.roll);
+            q.key(Game.A);if(q.attempts!=2)continue;
+            for(int i=0;i<27;i++)q.tick();
+            q.key(Game.A);assertEquals(0,q.attempts);
+            if(q.skip==0)continue;
+            for(int i=0;i<42;i++)q.tick();
+            assertEquals(2,q.turn);found=true;
+        }
+        assertTrue(found);
+    }
 }

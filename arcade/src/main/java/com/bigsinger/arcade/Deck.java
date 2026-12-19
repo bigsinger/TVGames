@@ -23,8 +23,13 @@ final class Deck extends View {
     private final SharedPreferences prefs;
     private final Surface p=new Surface();
     private final SoundPool audio=new SoundPool(6,AudioManager.STREAM_MUSIC,0);
-    private final int[] sounds=new int[10];
-    private final long[] lastSound=new long[10];
+    private final int[] sounds=new int[13];
+    private final long[] lastSound=new long[13];
+    private final boolean polish,remix;
+    private int motor,played,actions,scoreFrom,scoreTo;
+    private long scoreAt,motorAt,focusAt;
+    private int previousFocus;
+    private boolean motorGame(){return game.instrument()==MOTOR;}
     private int variation;
     private static final int HOLD=780, SHOW=2280, UNLOCK=2680;
     private final String[] pause={"继续游戏","音效","重新开始","选择模式","保存并退出","？  玩法帮助"};
@@ -45,6 +50,8 @@ final class Deck extends View {
     Deck(PlayActivity host){
         super(host);this.host=host;
         game=host.create();
+        polish=!"飞机大战".equals(game.title);
+        remix=polish&&!"乘风水母".equals(game.title)&&!"青蛙过河".equals(game.title);
         prefs=host.getSharedPreferences(game.storage(),Context.MODE_PRIVATE);
         muted=prefs.getBoolean("mute",false);
         int[] ids={com.bigsinger.arcade.R.raw.arc_click,com.bigsinger.arcade.R.raw.arc_shot,com.bigsinger.arcade.R.raw.arc_hit,com.bigsinger.arcade.R.raw.arc_crash,com.bigsinger.arcade.R.raw.arc_gem,
@@ -105,14 +112,69 @@ final class Deck extends View {
                 ids[9]=com.bigsinger.arcade.R.raw.arc_skip;
                 break;
         }
+        if(remix){
+            ids[0]=com.bigsinger.arcade.R.raw.arc_cursor;
+            ids[3]=game.instrument()==SLING||game.instrument()==BLADE?ids[3]:com.bigsinger.arcade.R.raw.arc_miss;
+            ids[4]=com.bigsinger.arcade.R.raw.arc_collect;
+            ids[6]=com.bigsinger.arcade.R.raw.arc_returning;ids[7]=com.bigsinger.arcade.R.raw.arc_clear;
+            if(game.instrument()!=SLING)ids[8]=com.bigsinger.arcade.R.raw.arc_chain;
+            switch(game.instrument()){
+                case WOOD:
+                    ids[0]=com.bigsinger.arcade.R.raw.arc_felt;ids[2]=com.bigsinger.arcade.R.raw.arc_rubber;ids[4]=com.bigsinger.arcade.R.raw.arc_catch;
+                    ids[5]=com.bigsinger.arcade.R.raw.arc_knock;
+                    if("棋局雅集".equals(game.title)){ids[3]=com.bigsinger.arcade.R.raw.arc_mallet;ids[2]=com.bigsinger.arcade.R.raw.arc_miss;}
+                    if("极光乒乓".equals(game.title))ids[5]=com.bigsinger.arcade.R.raw.arc_mallet;
+                    if("数字华容道".equals(game.title))ids[0]=com.bigsinger.arcade.R.raw.arc_slide;
+                    if("停车场解堵".equals(game.title))ids[5]=com.bigsinger.arcade.R.raw.arc_slide;
+                    if("推箱子".equals(game.title))ids[2]=com.bigsinger.arcade.R.raw.arc_slide;
+                    break;
+                case GLASS:
+                    ids[2]=com.bigsinger.arcade.R.raw.arc_mallet;ids[5]=com.bigsinger.arcade.R.raw.arc_spark;
+                    if("2048".equals(game.title))ids[0]=com.bigsinger.arcade.R.raw.arc_slide;
+                    break;
+                case PLUCK:
+                    ids[0]=com.bigsinger.arcade.R.raw.arc_pluck;ids[2]=com.bigsinger.arcade.R.raw.arc_miss;ids[5]=com.bigsinger.arcade.R.raw.arc_pearl;
+                    break;
+                case WATER:
+                    ids[0]=com.bigsinger.arcade.R.raw.arc_pearl;ids[4]=com.bigsinger.arcade.R.raw.arc_wave;
+                    if("倒瓶子".equals(game.title))ids[1]=com.bigsinger.arcade.R.raw.arc_pour;
+                    if("泡泡爆破".equals(game.title))ids[3]=com.bigsinger.arcade.R.raw.arc_splash;
+                    break;
+                case STEEL:
+                    ids[2]=com.bigsinger.arcade.R.raw.arc_knock;ids[3]=com.bigsinger.arcade.R.raw.arc_timber;
+                    break;
+                case MOTOR:
+                    ids[0]=com.bigsinger.arcade.R.raw.arc_skid;ids[1]=com.bigsinger.arcade.R.raw.arc_rev;ids[3]=com.bigsinger.arcade.R.raw.arc_fender;
+                    ids[9]=com.bigsinger.arcade.R.raw.arc_pass; sounds[12]=audio.load(host,com.bigsinger.arcade.R.raw.arc_cruise,1);break;
+            }
+            sounds[10]=audio.load(host,com.bigsinger.arcade.R.raw.arc_start,1);
+            sounds[11]=audio.load(host,com.bigsinger.arcade.R.raw.arc_rest,1);
+        }
         for(int i=0;i<ids.length;i++)sounds[i]=audio.load(host,ids[i],1);
         setFocusableInTouchMode(true);
         setClickable(true);
         setSoundEffectsEnabled(false);
         focus=Math.max(0,Math.min(game.modes.length-1,prefs.getInt("mode",0)));
-        if(prefs.getBoolean("resume",false))open(focus,true);
+        if(prefs.getBoolean("resume",false))open(focus,true);else describe();
     }
-    void release(){audio.release();}
+    void release(){stopMotor();audio.release();}
+    private void stopMotor(){if(motor!=0){audio.stop(motor);motor=0;}}
+    private void engine(){
+        if(!motorGame()||page!=PLAY||muted)return;
+        float v=game.engine();
+        if(v<.02f){stopMotor();return;}
+        long now=SystemClock.uptimeMillis();
+        if(now-motorAt<46)return;
+        motorAt=now;
+        float rate=.64f+v*.82f,volume=.052f+v*.071f;
+        if(motor==0)motor=audio.play(sounds[12],volume,volume,5,-1,rate);
+        else{audio.setRate(motor,rate);audio.setVolume(motor,volume,volume);}
+    }
+    String state(){
+        return "page="+page+" focus="+focus+" mode="+game.mode+" t="+game.t+" score="+game.score+
+            " level="+game.level+" inputs="+actions+" audio="+played+" muted="+muted+" saved="+(!failed&&!blocked)+
+            " title="+game.title+" status="+game.status+" / "+game.detail+" / "+game.confirm+" "+game.visibleState();
+    }
     private void play(int id){
         if(id<0||muted)return;
         long now=SystemClock.uptimeMillis();
@@ -123,14 +185,30 @@ final class Deck extends View {
         if(interval<185)gain*=.72f;
         if(game.instrument()==MOTOR&&(id==1||id==2||id==5||id==9))gain*=id==9?.32f:.53f;
         float rate=(id<4||id==5||id==9)?1f+((variation++*7)%9-4)*.013f:1f;
-        audio.play(sounds[id],gain,gain,id==6||id==7?4:id>=3?2:1,0,rate);
+        if(remix){
+            gain*=id>=6?.65f:id==0?.67f:.79f;
+            if(motorGame()&&id==0&&page!=PLAY){if(audio.play(sounds[10],.19f,.19f,1,0,1.2f)!=0)played++;return;}
+            if(motorGame()&&id==0)gain=.36f;
+            if(id==8&&interval<1000)rate=1.12246f;
+        }
+        if(audio.play(sounds[id],gain,gain,id==6||id==7?4:id>=3?2:1,0,rate)!=0)played++;
     }
     private void change(int state){
+        if(state!=PLAY)stopMotor();
+        if(remix&&page==PLAY&&state==PAUSE&&hasWindowFocus())play(11);
+        if(remix&&page==PAUSE&&state==PLAY)play(10);
         game.resetInput();onBoard=false;
         game.held=primary=secondary=-1;last=residual=0;
         focus=state==MENU?game.mode:0;
-        page=state;entered=SystemClock.uptimeMillis();
+        page=state;entered=SystemClock.uptimeMillis();focusAt=0;
+        scoreFrom=scoreTo=game.score;scoreAt=0;
+        describe();
         invalidate();
+    }
+    private void describe(){
+        String item=page==MENU?game.modes[focus]:page==PAUSE?pause[focus]:page==RESET?ASK[focus]:page==OVER?END[focus]:
+                page==HELP?game.guide():game.modes[game.mode]+"，"+game.keys+"，确定键"+game.confirm;
+        setContentDescription(game.title+"，"+(page==PAUSE?"暂停，":"")+item);
     }
     private void open(int mode,boolean restoring){
         game=host.create();
@@ -203,14 +281,16 @@ final class Deck extends View {
         if(page==PLAY){
             if(k==A&&game.pauseOnOk()){change(PAUSE);save();return;}
             if(k<A){game.held=k;heldFor=0;}
-            game.key(k);check();return;
+            actions++;game.key(k);check();return;
         }
         if(page==OVER&&SystemClock.uptimeMillis()-entered<UNLOCK)return;
         if(k!=A){
+            previousFocus=focus;focusAt=SystemClock.uptimeMillis();
             focus=(focus+(k==D||k==R?1:rows()-1))%rows();
-            play(0);invalidate();return;
+            describe();play(0);invalidate();return;
         }
-        play(0);
+        if(!remix||page!=MENU&&page!=PAUSE)play(0);
+        if(page==MENU){if(remix)play(10);}
         if(page==MENU){if(!host.launchOther(focus))open(focus,false);}
         else if(page==RESET){
             if(focus==0)change(PAUSE);
@@ -295,6 +375,7 @@ final class Deck extends View {
             if(game.repeat&&game.held>=0&&++heldFor>=18&&(heldFor-18)%7==0)game.hold(game.held);
             game.tick();check();
         }
+        engine();
         if(page==PLAY)postInvalidateOnAnimation();
     }
     @Override protected void onDraw(Canvas c){
@@ -307,8 +388,16 @@ final class Deck extends View {
             if(page==PLAY)advance();
             playfield(c);
             if(page==OVER)finishScene(c);
-            else if(page==HELP)guide(c);
-            else if(page!=PLAY)overlay(c);
+            else if(page!=PLAY){
+                float progress=polish?Math.min(1,(SystemClock.uptimeMillis()-entered)/155f):1;
+                if(progress<1){
+                    postInvalidateOnAnimation();
+                    c.saveLayerAlpha(0,0,1280,720,(int)(255*progress),Canvas.ALL_SAVE_FLAG);
+                    c.translate(0,14*(1-progress)*(1-progress));
+                }
+                if(page==HELP)guide(c);else overlay(c);
+                if(progress<1)c.restore();
+            }
         }
         c.restore();
     }
@@ -329,10 +418,14 @@ final class Deck extends View {
         p.label("方向键选择   ·   OK 开始",260,644,20,SOFT,355);
         p.label("选择玩法",669,first()-54,28,W,315);
         p.word("0"+(focus+1)+"   /   0"+rows(),1210,first()-54,22,a,126,1);
+        float slide=polish?Math.min(1,(SystemClock.uptimeMillis()-focusAt)/138f):1;
+        if(slide<1)postInvalidateOnAnimation();
         for(int i=0;i<rows();i++){
             boolean on=i==focus;
             int y=first()+i*pitch(),fg=on?INK:W;
-            p.tile(661,y,556,pitch()-11,on?a:0x192943,12);
+            float glow=on?slide:i==previousFocus?1-slide:0;
+            p.tile(661,y,556,pitch()-11,slide>=1?(on?a:0x192943):mix(0x192943,a,glow),12);
+            if(slide<1)fg=glow>.48f?INK:W;
             p.word(on?"▶":"0"+(i+1),699,y+38,22,on?INK:a,46,0);
             p.label(game.modes[i],737,y+25,26,fg,330);
             p.label(game.goals[i],737,y+(pitch()==79?50:55),18,on?0x213450:SOFT,452);
@@ -359,7 +452,14 @@ final class Deck extends View {
         p.label(game.modes[game.mode],35,179,21,a,173);
         p.rect(35,208,169,2,0x2c4562);
         p.label("得分",35,242,18,SOFT,170);
-        p.label(""+game.score,33,287,39,Game.Y,173);
+        long now=SystemClock.uptimeMillis();
+        if(scoreTo!=game.score){
+            scoreFrom=scoreTo;scoreTo=game.score;scoreAt=now;
+        }
+        float progress=polish&&page==PLAY?Math.min(1,(now-scoreAt)/240f):1;
+        int value=scoreTo-Math.round((scoreTo-scoreFrom)*(1-progress)*(1-progress));
+        p.label(""+value,33,287,39,Game.Y,173);
+        if(progress<1&&scoreTo>scoreFrom)p.word("+"+(scoreTo-scoreFrom),201,242-10*progress,18,M,90,1);
         p.label("最佳  "+Math.max(best,game.score),35,338,20,W,170);
         p.label("第 "+game.level+" 关",35,388,23,a,170);
         if(touchPad){

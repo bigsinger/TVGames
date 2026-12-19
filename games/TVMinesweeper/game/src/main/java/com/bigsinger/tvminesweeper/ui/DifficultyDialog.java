@@ -1,46 +1,40 @@
 package com.bigsinger.tvminesweeper.ui;
 
-import android.app.Dialog;
+import android.widget.FrameLayout;
+import android.view.ViewGroup;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.View;
-import android.view.Window;
-import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.bigsinger.tvminesweeper.tv.KeyHandler;
 
-/** A remote-first modal used for difficulty, help, confirmation and results. */
-public final class DifficultyDialog extends Dialog {
-    /** Receives the selected row or cancellation. */
+/** 在棋盘所在窗口内展示弹层，退出时不改变屏幕方向。 */
+public final class DifficultyDialog extends FrameLayout {
+    /** 遥控器和触屏共用同一选项回调。 */
     public interface Listener {
         void onSelected(int position);
-        void onClosed();
     }
 
     private static final int ACCENT = 0xff38e1c8;
     private final Listener listener;
-    private final KeyHandler keys;
     private final TextView[] rows;
     private final float scale;
     private int selected;
 
     /** Builds a compact centered card and forwards every remote key through KeyHandler. */
     public DifficultyDialog(Context context, String title, String subtitle, String[] options,
-            String hint, int initial, KeyHandler keys, Listener listener) {
+            String hint, int initial, Listener listener) {
         super(context);
         this.listener = listener;
-        this.keys = keys;
         scale = Math.max(0.45f, context.getResources().getDisplayMetrics().heightPixels / 1080f);
-        requestWindowFeature(Window.FEATURE_NO_TITLE);
-        setCancelable(false);
+        setBackgroundColor(0xcc000000);
+        setClickable(true);
+        setSoundEffectsEnabled(false);
         LinearLayout panel = new LinearLayout(context);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setClipToPadding(false);
@@ -79,36 +73,14 @@ public final class DifficultyDialog extends Dialog {
             footer.setPadding(0, px(26), 0, 0);
             panel.addView(footer, new LinearLayout.LayoutParams(-1, -2));
         }
-        setContentView(panel);
+        int width = Math.min(px(990), (int) (context.getResources().getDisplayMetrics().widthPixels * 0.88f));
+        addView(panel, new FrameLayout.LayoutParams(width, LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         selected = Math.max(0, Math.min(rows.length - 1, initial));
         redrawRows();
-        setOnDismissListener(new DialogInterface.OnDismissListener() {
-            @Override public void onDismiss(DialogInterface dialog) {
-                DifficultyDialog.this.listener.onClosed();
-            }
-        });
-        Window window = getWindow();
-        if (window != null) {
-            window.setBackgroundDrawableResource(android.R.color.transparent);
-            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-            WindowManager.LayoutParams attributes = window.getAttributes();
-            attributes.dimAmount = 0.8f;
-            window.setAttributes(attributes);
-        }
     }
 
-    /** Route keys before focused children and preserve the opening MENU press's state. */
-    @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        return keys.dispatch(event) || super.dispatchKeyEvent(event);
-    }
-
-    @Override public void show() {
-        super.show();
-        Window window = getWindow();
-        if (window != null) {
-            window.setLayout(Math.min(px(990), (int) (getContext().getResources().getDisplayMetrics().widthPixels * 0.88f)),
-                    WindowManager.LayoutParams.WRAP_CONTENT);
-        }
+    void dismiss() {
+        if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);
     }
 
     /** Moves the highlighted row without changing the underlying game cursor. */

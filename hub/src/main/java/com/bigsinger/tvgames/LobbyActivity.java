@@ -55,4 +55,8 @@ public final class LobbyActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         return (lobby!=null && lobby.key(event)) || super.dispatchKeyEvent(event);
     }
+    @Override public void dump(String prefix,java.io.FileDescriptor fd,java.io.PrintWriter out,String[] args){
+        super.dump(prefix,fd,out,args);
+        out.println(prefix+(lobby!=null?"TVG "+lobby.getContentDescription():"loading"));
+    }
 }

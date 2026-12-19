@@ -92,7 +92,7 @@ public final class Play extends Game {
         }else if(k==D){
             if(t-downAt<=25)hard();
             else {downAt=t;drop(true);}
-        }else if(k==L||k==R){if(fits(x+DX[k],y,rotation))x+=DX[k];}
+        }else if(k==L||k==R){if(fits(x+DX[k],y,rotation)){x+=DX[k];fx(0);}}
     }
     public void hold(int k){if(k==D)drop(true);else if(k!=U)key(k);}
     public void touch(float a,float b,boolean first){
@@ -100,7 +100,9 @@ public final class Play extends Game {
         if(a>12&&a<220&&b>=435&&b<580)hard();
         else if(a>210&&a<590)key(U);
     }
-    void hard(){int dest=ghost();score+=2*(dest-y);y=dest;lock();}
+    int comet,dropX,dropY;
+    public String visibleState(){return "placed="+placed;}
+    void hard(){int dest=ghost();comet=min(12,dest-y);dropX=x;dropY=dest;score+=2*(dest-y);y=dest;lock();}
     void drop(boolean manual){
         cool=interval();
         if(fits(x,y+1,rotation)){y++;if(manual)score++;}
@@ -134,6 +136,7 @@ public final class Play extends Game {
         spawn();if(!fits(x,y,rotation)){note="堆叠到顶";end(false);}
     }
     public void step(){
+        if(comet>0)comet--;
         if(mode==2&&t>=7200){note="两分钟完成";end(true);return;}
         if(mode!=4&&--cool<=0)drop(false);
         if(comboTime>0)comboTime--;
@@ -168,6 +171,10 @@ public final class Play extends Game {
             float u=245+i%10*31,v=10+i/10*31;
             if(board[i]==0)p.box(u,v,30,30,0x15213d,3);
             else cube(p,u,v,31,TINT[board[i]-1]);
+        }
+        if(comet>0)for(int j=0;j<3;j++){
+            float u=clip(260+(dropX+j)*31,251,549),v=clip(10+dropY*31,18,620);
+            p.line(u,max(15,v-comet*(8+j*3)),u,v,comet*.38f,mix(0x15213d,M,comet/12f));
         }
         int gy=ghost();
         for(int[] q:shape(type,rotation)){

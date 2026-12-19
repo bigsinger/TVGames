@@ -40,6 +40,7 @@ public final class Play extends Game {
         "039000000608070019200001000006097001300040972000003050000020000405000000010368045",
         "000070103670100090004000000006300000000000009205796018900000400800012970000900836"};
     int[] grid=new int[81];
+    int stamp,ink;
     int cursor,pick,filled,edits;
     boolean panel;
     String puzzle;
@@ -69,7 +70,9 @@ public final class Play extends Game {
         }
     }
     void write(){
-        grid[cursor]=pick==9?0:pick+1;panel=false;edits++;fx(5);hud();
+        ink=cursor;stamp=15;
+        grid[cursor]=pick==9?0:pick+1;panel=false;edits++;
+        fx(pick!=9&&(mask(grid,cursor)&(1<<(pick+1)))==0?3:5);hud();
     }
     public void key(int k){
         if(panel){
@@ -90,6 +93,7 @@ public final class Play extends Game {
             pick=min(9,(int)(y-220)/60*3+(int)(x-606)/60);write();
         }
     }
+    public void step(){if(stamp>0)stamp--;}
     public void paint(P p){
         p.grad(0x122c4b,0x16434a);
         p.box(14,30,579,579,INK,9);
@@ -98,7 +102,7 @@ public final class Play extends Game {
             boolean same=i/9==cursor/9||i%9==cursor%9||i/27==cursor/27&&i%9/3==cursor%9/3;
             int color=n!=0&&(mask(grid,i)&(1<<n))==0?F:puzzle.charAt(i)=='0'?M:W;
             p.box(x+1,y+1,61,61,i==cursor?Y:n!=0&&n==grid[cursor]?0x345478:same?0x27415e:0x192e48,4);
-            if(n!=0)p.text(""+n,x+31,y+31,33,i==cursor?INK:color);
+            if(n!=0)p.text(""+n,x+31,y+31,33+(i==ink?7*sinf(stamp*.20944f):0),i==cursor&&color!=F?INK:color);
         }
         for(int k=1;k<=2;k++){p.rect(20+k*189-2,36,4,567,B);p.rect(20,36+k*189-2,567,4,B);}
         p.text("第 "+level+" / 8 题",696,105,24,W);p.text("候选数字",696,179,21,B);

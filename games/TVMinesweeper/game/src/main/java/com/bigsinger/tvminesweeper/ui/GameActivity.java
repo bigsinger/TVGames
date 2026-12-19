@@ -522,7 +522,7 @@ public final class GameActivity extends Activity implements BoardView.Callback, 
             return;
         }
         final int generation = ++modalGeneration;
-        modal = new DifficultyDialog(this, title, subtitle, options, hint, initial, keys,
+        modal = new DifficultyDialog(this, title, subtitle, options, hint, initial,
                 new DifficultyDialog.Listener() {
                     @Override public void onSelected(int position) {
                         if (!destroyed && modalGeneration == generation
@@ -530,15 +530,10 @@ public final class GameActivity extends Activity implements BoardView.Callback, 
                             selection.select(position);
                         }
                     }
-                    @Override public void onClosed() {
-                        if (!destroyed && modalGeneration == generation) {
-                            modal = null;
-                            startClock();
-                            render();
-                        }
-                    }
                 });
-        modal.show();
+        addContentView(modal, new android.view.ViewGroup.LayoutParams(-1, -1));
+        modal.setAlpha(0f);
+        modal.animate().alpha(1f).setDuration(140).start();
         scheduleSave();
         render();
     }
@@ -549,8 +544,6 @@ public final class GameActivity extends Activity implements BoardView.Callback, 
             DifficultyDialog previous = modal;
             modal = null;
             modalGeneration++;
-            // dismiss 可能异步通知旧监听器，先解绑避免它清除随后显示的新弹层。
-            previous.setOnDismissListener(null);
             previous.dismiss();
         }
         if (resumeClock) {
@@ -671,5 +664,10 @@ public final class GameActivity extends Activity implements BoardView.Callback, 
         List<RankRepository.Entry> entries = Collections.emptyList();
         int difficulty;
         boolean sound = true;
+    }
+    @Override public void dump(String prefix, java.io.FileDescriptor fd, java.io.PrintWriter out, String[] args) {
+        super.dump(prefix, fd, out, args);
+        if (engine != null) out.println(prefix + "TVG legacy=mines paused=" + paused + " menu=" + (modal != null)
+                + " opened=" + engine.getOpenedCount() + " flags=" + engine.getFlagCount() + " cell=" + row + "," + col);
     }
 }

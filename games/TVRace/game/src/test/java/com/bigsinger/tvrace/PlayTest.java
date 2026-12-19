@@ -32,13 +32,19 @@ public class PlayTest {
             if(i==0)assertEquals(1,g.result);
         }
     }
-    @Test public void stationaryWithoutAKey(){
+    @Test public void cruiseThrottleDriftAndBrake(){
         for(int m=0;m<3;m++){
             Play p=new Play();p.start(m,1);
-            for(int i=0;i<5100;i++)p.tick();
-            assertEquals(0,p.meters,0);assertEquals(3,p.life);assertEquals(0,p.result);
-            p.held=Game.U;for(int j=0;j<80;j++)p.tick();p.held=-1;
-            float x=p.meters;assertTrue(x>30);for(int j=0;j<200;j++)p.tick();assertEquals(x,p.meters,0);
+            for(int i=0;i<50;i++)p.tick();
+            float cruise=p.speed;
+            assertTrue(p.meters>15&&cruise>.5f);
+            p.key(Game.U);for(int i=0;i<20;i++)p.tick();
+            assertTrue(p.speed>cruise+.2f);
+            p.key(Game.L);assertEquals(0,p.sound);assertTrue(p.drift>0);
+            for(int i=0;i<43;i++)p.tick();
+            assertEquals(cruise,p.speed,.001);
+            p.key(Game.D);for(int i=0;i<20;i++)p.tick();assertEquals(0,p.speed,0);
+            for(int i=0;i<25;i++)p.tick();assertTrue(p.speed>.3f);
         }
     }
     @Test public void allSixMarkedCarsCanBeMetWithoutDamage(){

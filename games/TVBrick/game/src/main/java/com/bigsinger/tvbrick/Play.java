@@ -63,7 +63,13 @@ public final class Play extends Game {
             fx(1);
         }
     }
-    public void touch(float x,float y,boolean first){move(x);}
+    public void touch(float x,float y,boolean first){
+        if(first&&balls.isEmpty()&&y<465){
+            aim=clip((float)atan2(x-bar,556-y),-1.05f,1.05f);
+            key(A);return;
+        }
+        move(x);
+    }
     void smash(int i,boolean force){
         int old=bricks[i];
         if(old==0)return;
@@ -88,7 +94,7 @@ public final class Play extends Game {
             if(b.y<18){b.y=18;b.w=abs(b.w);fx(0);}
             if(b.y>=563&&b.y<575&&b.w>0&&abs(b.x-bar)<width()/2+6){
                 float a=clip((b.x-bar)*2/width(),-1,1)*1.14f;
-                b.v=sinf(a);b.w=-cosf(a);b.y=562;combo=0;fx(0);
+                b.v=sinf(a);b.w=-cosf(a);b.y=562;combo=0;fx(2);
                 if(mode==3&&contacts--<=0){note="接球次数已用尽";end(false);return;}
             }
             if(mode==4&&cool==0&&bounce(b,boss()-79,42,158,54)){
@@ -164,6 +170,7 @@ public final class Play extends Game {
         if(balls.isEmpty()){
             for(int j=1;j<12;j++)p.dot(bar+sinf(aim)*18*j,556-cosf(aim)*18*j,3,B);
             p.bead(bar,556,10,W);
+            p.text("上 / 下调角度   ·   OK 发球   ·   轻触场地瞄准发球",400,612,17,W);
         }
         for(Ball b:balls){
             for(int j=5;j>0;j--)p.dot(b.x-b.v*j*6,b.y-b.w*j*6,9-j,mix(M,0x203761,j*.17f));

@@ -27,7 +27,7 @@ public final class Play extends Game {
     }
     public void init(){keys="上下移拍";confirm="发球";}
     public void key(int k){
-        if(k==L||k==R)slope=DX[k]*.54f;
+        if(k==L||k==R){slope=DX[k]*.54f;fx(0);}
         if(k==U||k==D)left=clip(left+DY[k]*28,106,560);
         if(k==A&&!moving){
             x=78;y=left;vx=mode==1?6.8f:5.4f;vy=vx*slope;moving=true;fx(2);readShot();Arrays.fill(tx,0);
@@ -95,6 +95,12 @@ public final class Play extends Game {
         p.text(mode==2?"接力  "+hits:a+"   :   "+b,400,36,30,W);
         bat(p,49,left,0xd62c3d);bat(p,751,right,0x292735);
         if(moving){
+            if(vx<0&&x<390&&mode!=1){
+                float meet=y+vy*(75-x)/vx;
+                if(meet<60)meet=120-meet;
+                if(meet>606)meet=1212-meet;
+                p.line(12,meet-27,12,meet+27,6,abs(meet-left)<73?M:Y);
+            }
             float lift=abs(sinf((x-75)*.009666f));
             p.oval(x+8,y+7+lift*12,13,7,0x0c4056);
             for(int i=5;i>0;i--)if(tx[i]!=0)p.dot(tx[i],ty[i],7-i,0x83bec8);

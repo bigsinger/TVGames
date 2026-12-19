@@ -31,8 +31,9 @@ public final class SoundEffects {
     private static final String TAG = "TVMinesweeper";
     private static final int MAX_STREAMS = 4;
     private static final long MOVE_INTERVAL_MILLIS = 65L;
-    private static final int[] RESOURCES = {R.raw.mines_move, R.raw.mines_open, R.raw.mines_flag,
-            R.raw.mines_unflag, R.raw.mines_win, R.raw.mines_lose, R.raw.mines_menu};
+    private static final int[] RESOURCES = {com.bigsinger.arcade.R.raw.arc_felt, com.bigsinger.arcade.R.raw.arc_knock, R.raw.mines_flag,
+            R.raw.mines_unflag, com.bigsinger.arcade.R.raw.arc_clear, com.bigsinger.arcade.R.raw.arc_returning,
+            com.bigsinger.arcade.R.raw.arc_cursor};
     private static final float[] VOLUMES = {0.18f, 0.36f, 0.40f, 0.32f, 0.48f, 0.42f, 0.32f};
 
     private final Set<Integer> loadedSamples = new HashSet<Integer>();

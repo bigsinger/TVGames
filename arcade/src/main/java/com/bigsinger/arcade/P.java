@@ -10,6 +10,7 @@ public abstract class P {
     public abstract void grad(int c,int b);
     public abstract void push(float x,float y,float scale,float degrees);
     public abstract void pop();
+    public void fold(float centerX,float amount){push(0,0,1,0);}
     public void at(float x,float y,float scale){push(x,y,scale,0);}
     public void text(String s,float x,float y,float size,int c){word(s,x,y,size,c,790,0);}
     public void label(String s,float x,float y,float size,int c,float w){word(s,x,y,size,c,w,-1);}

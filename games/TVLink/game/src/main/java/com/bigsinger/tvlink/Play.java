@@ -11,16 +11,15 @@ public final class Play extends Game {
     private static final long serialVersionUID=1;
     public Play(){
         super("连连看","双星配对",G,
-              new String[]{"水果花园","海底瀑布","星象闪电"},
-              new String[]{"清空果园，可从场外绕行","每次配对后海洋生物向下滑落","两分钟内集齐二十四对"});
+              new String[]{"水果花园","海底寻宝","星象闪电"},
+              new String[]{"清空果园，可从场外绕行","五秒内连续配对，累积海星奖励","两分钟内集齐二十四对"});
     }
 
     int[] b=new int[80],path=new int[4];
     int cur=11,pick=-1,h1,h2,flash,last,pairs,combo,idle;
     public void init(){
         repeat=true;keys="方向键选图案";confirm="配对";detail="空格提示";
-        for(int i=0;i<48;i++)b[11+i/8*10+i%8]=1+(i/2)%12;
-        shuffle();
+        deal();
     }
     boolean clear(int a,int z){
         if(a==z)return true;
@@ -43,15 +42,40 @@ public final class Play extends Game {
             if(link(i,j)){h1=i;h2=j;return true;}
         return false;
     }
-    void shuffle(){
-        int[] ix=new int[48];int n=0;
-        for(int i=0;i<80;i++)if(b[i]>0)ix[n++]=i;
-        for(int r=0;r<16;r++){
-            for(int i=n-1;i>0;i--){int k=ix[rand(i+1)],v=b[k];b[k]=b[ix[i]];b[ix[i]]=v;}
-            if(hint())return;
+    // 按消除顺序布局。每组同图案的四张在轮到它时两两可通。
+    // 提前消除任意合法的两张只会减少障碍，剩下的两张依然可通。
+    void deal(){
+        int[] slots=new int[48],icons=new int[12];
+        for(int i=0;i<48;i++)slots[i]=11+i/8*10+i%8;
+        for(int i=0;i<12;i++)icons[i]=1+i;
+        for(int i=11;i>0;i--)swap(icons,i,rand(i+1));
+        for(int attempt=0;attempt<16;attempt++){
+            for(int i:slots)b[i]=1;
+            int n=48;
+            while(n>0){
+                for(int i=n-1;i>0;i--)swap(slots,i,rand(i+1));
+                if(!group(slots,n,0))break;
+                for(int j=0;j<4;j++)b[slots[--n]]=0;
+            }
+            if(n==0)break;
+            // 保底按每行四张分块，从末行开始，四张均可绕下边界互连。
+            if(attempt==15)for(int i=0;i<48;i++)slots[i]=11+i/8*10+i%8;
         }
-        for(int i=2;i<n;i++)if(b[ix[i]]==b[ix[0]]){b[ix[i]]=b[ix[1]];b[ix[1]]=b[ix[0]];break;}
+        for(int i=0;i<48;i++)b[slots[i]]=icons[i/4];
         hint();
+    }
+    static void swap(int[] a,int i,int j){int v=a[i];a[i]=a[j];a[j]=v;}
+    boolean group(int[] a,int n,int size){
+        if(size==4)return true;
+        for(int i=0;i<n-size;i++){
+            boolean ok=true;
+            for(int j=n-size;j<n;j++)if(!link(a[i],a[j])){ok=false;break;}
+            if(!ok)continue;
+            swap(a,i,n-size-1);
+            if(group(a,n,size+1))return true;
+            swap(a,i,n-size-1);
+        }
+        return false;
     }
     public void key(int k){
         if(flash>0)return;
@@ -61,20 +85,18 @@ public final class Play extends Game {
         if(pick==cur)pick=-1;
         else if(pick<0){pick=cur;fx(0);}
         else if(link(pick,cur)){
-            combo=t-last<220?combo+1:1;last=t;score+=100+min(5,combo-1)*20;
+            combo=t-last<(mode==1?300:220)?combo+1:1;last=t;score+=100+min(5,combo-1)*20;
+            if(mode==1&&combo%3==0){score+=150;msg("海星连击  +150");}
             flash=16;pairs++;fx(combo>1?8:4);
         }else{msg(b[pick]==b[cur]?"转弯太多，试试另一对":"已换选图案");pick=cur;fx(2);}
     }
     public void step(){
+        if(t-last>=(mode==1?300:220))combo=0;
         idle++;status=pairs+" / 24 对";detail=mode==2?"倒计时 "+clock(7200-t):"连消  × "+combo;
         if(flash>0&&--flash==0){
             b[cur]=b[pick]=0;pick=-1;
             if(pairs==24){note="全部配对";end(true);return;}
-            if(mode==1)for(int x=1;x<=8;x++){
-                int k=60+x;
-                for(int i=k;i>9;i-=10)if(b[i]>0){int v=b[i];b[i]=0;b[k]=v;k-=10;}
-            }
-            if(!hint()){shuffle();msg("图案已重排");}
+            if(!hint()){note="旧局已无可用连线";end(false);return;}
         }
         if(mode==2&&t>=7200&&flash==0){note="倒计时结束";end(false);}
     }
@@ -83,6 +105,7 @@ public final class Play extends Game {
         if(!first||flash>0||x<88||y<86||x>=712||y>=554)return;
         cur=11+(int)(x-88)/78+10*((int)(y-86)/78);key(A);
     }
+    public String visibleState(){return "cursor="+cur+" tiles="+Arrays.toString(b);}
     public void paint(P p){
         p.grad(mode==0?0x0f423a:mode==1?0x106786:0x37205e,0x172641);
         for(int i=0;i<80;i++){
@@ -110,7 +133,7 @@ public final class Play extends Game {
             int id=k<8?pick:cur;float r=55-flash*2.5f;
             p.star(x(id)+r*cosf(k*.785f),y(id)+r*sinf(k*.785f),3+flash*.46f,k%2==0?Y:W);
         }
-        p.text("外圈可通行    ·    停留六秒自动提示",400,599,19,M);
+        p.text(mode==1?"五秒内连续配对，三连奖海星   ·   空位按 OK 提示":"外圈可通行    ·    停留六秒自动提示",400,599,19,M);
     }
     void symbol(P p,int i,float x,float y){
         if(mode==0){p.fruit(i,x,y,58);return;}

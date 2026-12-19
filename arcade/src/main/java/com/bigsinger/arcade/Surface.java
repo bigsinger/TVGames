@@ -11,6 +11,7 @@ final class Surface extends P {
     private int top,bottom;
     boolean extend;
     Surface(){b.setTypeface(Typeface.DEFAULT_BOLD);b.setStrokeCap(Paint.Cap.ROUND);}
+    @Override public void fold(float centerX,float amount){c.save();c.scale(amount,1,centerX,0);}
     private void ink(int rgb){b.setColor(rgb|0xff000000);}
     public void box(float x,float y,float w,float h,int color,float r){
         if(w<=0||h<=0)return;

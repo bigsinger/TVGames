@@ -30,6 +30,10 @@ public abstract class Game implements Serializable {
     public String guide(){return "";}
     public void releaseTouch(){}
     public static final int CHIP=0,WOOD=1,GLASS=2,WATER=3,STEEL=4,PLUCK=5,SLING=6,BLADE=7,MOTOR=8;
+    /** 动力类游戏的归一化车速，零表示停机。 */
+    public float engine(){return 0;}
+    /** 仅描述屏幕上已公开的状态，供无障碍阅读和系统诊断。 */
+    public String visibleState(){return "";}
     public int instrument(){return CHIP;}
     public abstract void key(int k);
     public void hold(int k){key(k);}

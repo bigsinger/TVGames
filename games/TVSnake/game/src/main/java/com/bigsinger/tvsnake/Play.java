@@ -185,14 +185,22 @@ public final class Play extends Game {
         for(int i=-1;i<=1;i+=2){p.dot(4,i*7,6,W);p.dot(6,i*7,3.5f,INK);}
         p.pop();
     }
+    float offset(int[] b,int n,int j,boolean horizontal){
+        if(mode==4||ready||j+1>=n||distance(b[j],b[j+1])!=1)return 0;
+        float u=clip(1-(pace()-cooldown)/6f,0,1);
+        int delta=horizontal?b[j+1]%COL-b[j]%COL:b[j+1]/COL-b[j]/COL;
+        return 34*delta*u*u*(3-2*u);
+    }
     void snake(P p,int[] b,int n,int c,int d){
         for(int j=n-1;j>0;j--){
-            int x=43+b[j]%COL*34,y=48+b[j]/COL*34;
-            int u=43+b[j-1]%COL*34,v=48+b[j-1]/COL*34;
-            if(abs(x-u)+abs(y-v)==34)p.line(x,y,u,v,25,shade(c,.77f));
+            float x=43+b[j]%COL*34+offset(b,n,j,true),y=48+b[j]/COL*34+offset(b,n,j,false);
+            float u=43+b[j-1]%COL*34+offset(b,n,j-1,true),v=48+b[j-1]/COL*34+offset(b,n,j-1,false);
+            if(abs(x-u)+abs(y-v)<=69)p.line(x,y,u,v,25,shade(c,.77f));
             p.tile(x-14,y-15,28,27,j%2==0?c:shade(c,.86f),10);
         }
-        face(p,43+b[0]%COL*34,48+b[0]/COL*34,1,c,d);
+        float x=43+b[0]%COL*34+offset(b,n,0,true),y=48+b[0]/COL*34+offset(b,n,0,false);
+        if(b==body&&shield>0)p.ring(x,y,22,2,B,0x194237);
+        face(p,x,y,1,c,d);
     }
     public void paint(P p){
         p.grad(0x0b252c,0x1d4740);p.box(18,23,764,594,mode==1?B:0x559872,16);
@@ -213,7 +221,6 @@ public final class Play extends Game {
         if(pop>0)for(int i=0;i<8;i++){
             float d=2*(26-pop);p.dot(43+prize%COL*34+d*cosf(i*.785f),48+prize/COL*34+d*sinf(i*.785f),pop*.2f,Y);
         }
-        if(shield>0)p.ring(43+body[0]%COL*34,48+body[0]/COL*34,22,2,B,0x194237);
         snake(p,body,length,slow>0?B:G,dir);
         if(other>0){int diff=rival[0]-rival[1];snake(p,rival,other,O,diff==1?R:diff==-1?L:diff>0?D:U);}
         if(slow>0)p.rect(24,621,752*slow/300f,6,B);

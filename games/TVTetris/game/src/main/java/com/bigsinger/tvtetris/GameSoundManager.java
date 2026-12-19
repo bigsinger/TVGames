@@ -16,6 +16,7 @@ final class GameSoundManager {
     private int clearThree;
     private int clearFour;
     private int pieceLand;
+    private int rotate, start, pause, finish;
 
     @SuppressWarnings("deprecation")
     GameSoundManager(Context context) {
@@ -37,10 +38,19 @@ final class GameSoundManager {
             clearThree = soundPool.load(context, R.raw.blocks_clear_3, 1);
             clearFour = soundPool.load(context, R.raw.blocks_clear_4, 1);
             pieceLand = soundPool.load(context, R.raw.blocks_piece_land, 1);
+            rotate = soundPool.load(context, com.bigsinger.arcade.R.raw.arc_cursor, 1);
+            start = soundPool.load(context, com.bigsinger.arcade.R.raw.arc_start, 1);
+            pause = soundPool.load(context, com.bigsinger.arcade.R.raw.arc_rest, 1);
+            finish = soundPool.load(context, com.bigsinger.arcade.R.raw.arc_returning, 1);
         } catch (RuntimeException ignored) {
             release();
         }
     }
+
+    void rotate() { play(rotate, .28f, 1f); }
+    void start() { play(start, .38f, 1f); }
+    void pause() { play(pause, .34f, 1f); }
+    void finish() { play(finish, .46f, 1f); }
 
     void playPieceLand() {
         play(pieceLand, 0.72f, 1f);

@@ -8,7 +8,6 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
-import android.widget.Toast;
 
 public final class MainActivity extends Activity {
     private static final long BACK_EXIT_WINDOW_MS = 2000L;
@@ -36,6 +35,7 @@ public final class MainActivity extends Activity {
                 && event.getAction() == KeyEvent.ACTION_DOWN
                 && gameView != null
                 && gameView.handleRemoteKey(event.getKeyCode(), event.getRepeatCount())) {
+            lastBackPress = 0;
             return true;
         }
         return super.dispatchKeyEvent(event);
@@ -44,7 +44,7 @@ public final class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         long now = SystemClock.elapsedRealtime();
-        if (now - lastBackPress <= BACK_EXIT_WINDOW_MS) {
+        if (lastBackPress != 0 && now - lastBackPress <= BACK_EXIT_WINDOW_MS) {
             if (gameView != null) {
                 gameView.saveBeforeExit();
             }
@@ -56,7 +56,6 @@ public final class MainActivity extends Activity {
         if (gameView != null) {
             gameView.pauseForBackPress();
         }
-        Toast.makeText(this, getString(R.string.blocks_back_again_to_exit), Toast.LENGTH_SHORT).show();
     }
 
     @Override
@@ -102,5 +101,9 @@ public final class MainActivity extends Activity {
                     | View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
         }
         getWindow().getDecorView().setSystemUiVisibility(flags);
+    }
+    @Override public void dump(String prefix, java.io.FileDescriptor fd, java.io.PrintWriter out, String[] args) {
+        super.dump(prefix, fd, out, args);
+        if (gameView != null) out.println(prefix + "TVG legacy=tetris " + gameView.state());
     }
 }

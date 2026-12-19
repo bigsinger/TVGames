@@ -13,8 +13,6 @@ import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
-import android.media.AudioManager;
-import android.media.ToneGenerator;
 import android.os.Handler;
 import android.os.SystemClock;
 import android.view.KeyEvent;
@@ -63,7 +61,7 @@ final class TetrisView extends View {
     private final Matrix shaderMatrix = new Matrix();
 
     private List<Leaderboard.Entry> leaderboard;
-    private ToneGenerator toneGenerator;
+    private long backHintUntil;
     private LinearGradient backgroundShader;
     private LinearGradient panelShader;
     private final HashMap<Integer, LinearGradient[]> blockShaderCache =
@@ -142,11 +140,6 @@ final class TetrisView extends View {
 
         restoredGame = storage.restoreActiveGame(engine);
         leaderboard = storage.getLeaderboard();
-        try {
-            toneGenerator = new ToneGenerator(AudioManager.STREAM_MUSIC, 45);
-        } catch (RuntimeException ignored) {
-            toneGenerator = null;
-        }
     }
 
     @Override
@@ -227,7 +220,7 @@ final class TetrisView extends View {
             case KeyEvent.KEYCODE_BUTTON_B:
                 lastDownTapAt = 0L;
                 if (repeatCount == 0 && engine.rotateClockwise()) {
-                    playTone(ToneGenerator.TONE_PROP_BEEP, 35);
+                    soundEffects.rotate();
                     afterPlayerMove();
                 }
                 return true;
@@ -266,6 +259,11 @@ final class TetrisView extends View {
     }
 
     void pauseForBackPress() {
+        // 让退出提示留在当前窗口，避免退出瞬间系统浮窗触发横竖屏往返切换。
+        backHintUntil = SystemClock.uptimeMillis() + 2000;
+        announce(getResources().getString(R.string.blocks_back_again_to_exit));
+        invalidate();
+        postInvalidateDelayed(2010);
         pauseAndSave();
     }
 
@@ -282,13 +280,10 @@ final class TetrisView extends View {
         handler.removeCallbacks(frameRunnable);
         saveActiveGame();
         soundEffects.release();
-        if (toneGenerator != null) {
-            toneGenerator.release();
-            toneGenerator = null;
-        }
     }
 
     private void toggleGameState() {
+        backHintUntil = 0;
         lastDownTapAt = 0L;
         if (!engine.hasStarted() || engine.isGameOver()) {
             storage.clearActiveGame();
@@ -297,19 +292,19 @@ final class TetrisView extends View {
             restoredGame = false;
             engine.newGame();
             nextDropAt = SystemClock.uptimeMillis() + engine.getDropIntervalMs();
-            playTone(ToneGenerator.TONE_PROP_ACK, 90);
+            soundEffects.start();
             announce("游戏开始");
             saveActiveGame();
         } else if (engine.isRunning()) {
             engine.setRunning(false);
-            playTone(ToneGenerator.TONE_PROP_BEEP2, 70);
+            soundEffects.pause();
             announce("游戏已暂停");
             saveActiveGame();
         } else {
             restoredGame = false;
             engine.setRunning(true);
             nextDropAt = SystemClock.uptimeMillis() + engine.getDropIntervalMs();
-            playTone(ToneGenerator.TONE_PROP_ACK, 70);
+            soundEffects.start();
             announce("继续游戏");
         }
         invalidate();
@@ -320,7 +315,7 @@ final class TetrisView extends View {
         lastDownTapAt = 0L;
         if (engine.isRunning()) {
             engine.setRunning(false);
-            playTone(ToneGenerator.TONE_PROP_BEEP2, 55);
+            soundEffects.pause();
         }
         saveActiveGame();
         invalidate();
@@ -351,7 +346,7 @@ final class TetrisView extends View {
             storage.clearActiveGame();
             storage.updateLeaderboard(engine);
             leaderboard = storage.getLeaderboard();
-            playTone(ToneGenerator.TONE_PROP_NACK, 350);
+            soundEffects.finish();
             announce("游戏结束，得分 " + engine.getScore());
         } else if (result.locked) {
             saveActiveGame();
@@ -365,14 +360,9 @@ final class TetrisView extends View {
         }
     }
 
-    private void playTone(int tone, int durationMs) {
-        if (toneGenerator != null) {
-            try {
-                toneGenerator.startTone(tone, durationMs);
-            } catch (RuntimeException ignored) {
-                // Audio is decorative; a device without a tone stream can stay silent.
-            }
-        }
+    String state() {
+        return "running=" + engine.isRunning() + " restored=" + restoredGame
+                + " score=" + engine.getScore() + " lines=" + engine.getLines();
     }
 
     private void announce(String message) {
@@ -738,6 +728,7 @@ final class TetrisView extends View {
             accent = Color.rgb(91, 220, 255);
         }
 
+        if (SystemClock.uptimeMillis() < backHintUntil) subtitle = "再按返回退出  ·  OK 继续";
         float cardWidth = boardRect.width() * 0.86f;
         float cardHeight = 140f * uiScale;
         scratchRect.set(centerX - cardWidth * 0.5f, centerY - cardHeight * 0.5f,

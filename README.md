@@ -23,7 +23,7 @@
 | --- | --- | --- |
 | ![绕过巨车装甲](docs/images/twins49.jpg) | ![电脑僚车拆塔](docs/images/team49.jpg) | ![兑换装备](docs/images/tower49.jpg) |
 
-[全部游戏与模式](docs/游戏索引.md) · [逐模式试玩](docs/新版验证.md#雷电逐模式记录) · [验证记录](docs/新版验证.md)
+[全部游戏与模式](docs/游戏索引.md) · [正式合集逐模式试玩](docs/合集实测.md) · [上版验证记录](docs/新版验证.md)
 
 ## 开发与发布
 

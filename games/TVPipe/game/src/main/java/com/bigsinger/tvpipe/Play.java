@@ -16,6 +16,7 @@ public final class Play extends Game {
     }
 
     int[] b=new int[36],solution=new int[36],q=new int[36];boolean[] wet=new boolean[36];
+    int spin,spun;
     int cur,count,budget,since,delay;
     public void init(){keys="移动到水管";confirm="旋转";repeat=true;station();}
 
@@ -58,11 +59,13 @@ public final class Play extends Game {
         if(delay!=0)return;
         if(k!=A){cur=next(cur,k);return;}
         int prev=count;
+        spin=10;spun=cur;
         budget--;b[cur]=rot(b[cur]);flow();fx(count>prev?4:0);
         if(count==36){score+=500+max(0,budget)*8;fx(8);msg("全线通水");delay=65;}
         else if(mode==1&&budget<=0){note="工时耗尽";end(false);}
     }
     public void step(){
+        if(spin>0)spin--;
         status="接通 "+count+" / 36";detail=mode==1?"余 "+budget+" 次":mode==2?clock(7200-t+since):"水站 "+level+" / 3";
         if(delay>0){
             if(--delay==0){if(level==3){note="泉水流遍山城";end(true);}else{level++;station();}}
@@ -76,6 +79,9 @@ public final class Play extends Game {
         for(int k=0;k<4;k++)if((bits&(1<<k))!=0){
             p.line(0,0,45*DX[k],45*DY[k],26,shade(c,.52f));p.line(0,0,45*DX[k],45*DY[k],17,c);
             p.line(0,-4,42*DX[k],42*DY[k]-4,4,mix(c,W,.5f));
+            if(on){
+                float r=20+(t%25);p.dot(r*DX[k],r*DY[k],3,W);
+            }
             if((leak&(1<<k))!=0)p.dot(38*DX[k],38*DY[k],7,F);
         }
         p.ring(0,0,21,5,shade(c,.55f),c);p.dot(-6,-6,5,W);
@@ -87,7 +93,8 @@ public final class Play extends Game {
             p.box(x(i)-39,y(i)-39,78,78,INK,7);
             int leak=0;
             for(int k=0;k<4;k++)if(next(i,k)==i||(b[next(i,k)]&(1<<(k^2)))==0)leak|=1<<k;
-            p.at(x(i),y(i),1);pipe(p,b[i],wet[i],leak);p.pop();
+            float v=spun==i?spin*.1f:0;
+            p.push(x(i),y(i),1,-90*v*v*(3-2*v));pipe(p,b[i],wet[i],leak);p.pop();
         }
         p.poly(W,175,64,165,81,185,81);p.dot(175,82,10,W);
         p.text("蓝管已通水   ·   红点是缺口",400,605,23,B);

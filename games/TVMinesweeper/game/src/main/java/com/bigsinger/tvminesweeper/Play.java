@@ -89,6 +89,7 @@ public final class Play extends Game {
         }
         return "观察相邻数字";
     }
+    public String visibleState(){return "cursor="+x+","+y+" opened="+opened;}
     public void key(int k){
         restore();
         if(choosing){
@@ -100,6 +101,7 @@ public final class Play extends Game {
             if(pending>0){pending=0;act(true);}
             else pending=22;
         }else{
+            if(pending>0)msg("已取消插旗");
             pending=submit=0;
             x=max(0,min(mine.getCols()-1,x+DX[k]));y=max(0,min(mine.getRows()-1,y+DY[k]));hud();
         }
