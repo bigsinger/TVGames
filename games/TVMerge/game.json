@@ -3,7 +3,7 @@
   "namespace": "com.bigsinger.tvmerge",
   "activity": "com.bigsinger.tvmerge.MainActivity",
   "title": "2048",
-  "subtitle": "滑动数字，挑战 512 到 2048",
+  "subtitle": "先选数字再移动，挑战 512 到 2048",
   "minSdk": 19,
   "prefix": "tvmerge",
   "arcade": true

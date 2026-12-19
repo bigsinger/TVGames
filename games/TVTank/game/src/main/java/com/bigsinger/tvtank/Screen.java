@@ -15,15 +15,15 @@ import static com.bigsinger.tvtank.TankView.*;
 
 /** 以 1280 × 720 为设计坐标。像素图只做最近邻缩放，汉字在设备分辨率下绘制。 */
 final class Screen {
-    static final int FIRST=100, STRIDE=85;
+    static final int FIRST=96, STRIDE=73;
     private static final int NAVY=0x0e1a2e, INK=0x081121, TEXT=0xfff6de, MUTED=0xb2c6d9,
             GOLD=0xffcd48, MINT=0x61e1b2, RED=0xff8164, CYAN=0x67dafa;
-    private static final String[] MODE={"经典守卫","绿洲夺旗","智械对决","闪电突袭","钢铁围城","协同破阵"};
-    private static final String[] DESC={"守住基地，击退装甲部队","收集三面旗帜，返回基地","单挑战术 AI，先得三分获胜","限时 90 秒，连击赚取倍分","绕到侧后，击破两辆巨型战车","与电脑僚车合攻双塔和总部"};
+    private static final String[] MODE={"经典守卫","绿洲夺旗","智械对决","闪电突袭","钢铁围城","协同破阵","双人攻坚"};
+    private static final String[] DESC={"守住基地，击退装甲部队","收集三面旗帜，返回基地","单挑战术 AI，先得三分获胜","限时 90 秒，连击赚取倍分","绕到侧后，击破两辆巨型战车","与电脑僚车合攻双塔和总部","两人同屏，分路破塔再攻总部"};
     private static final String[] SPEED={"休闲","标准","挑战"};
     private static final String[] STRATEGY={"追踪","预判","闪避","瞄准","破墙"};
     private static final String[] BOT={"猎手","截击","哨兵"};
-    private static final String[] SCORES={"经典","夺旗","对决","突袭","围城","协同"};
+    private static final String[] SCORES={"经典","夺旗","对决","突袭","围城","协同","双人"};
     private static final Typeface NORMAL=Typeface.create("sans-serif",Typeface.NORMAL);
     private static final Typeface BOLD=Typeface.create("sans-serif",Typeface.BOLD);
     private static final Typeface DIGITS=Typeface.create("monospace",Typeface.BOLD);
@@ -139,26 +139,27 @@ final class Screen {
             boolean focus=i==p.selected;
             int x=focus?675:713, w=focus?546:500;
             if (focus) {
-                cut(x-4,y-4,w+8,81,10,INK);
-                cut(x,y,w,73,8,0xda791e);
-                cut(x,y,w,69,8,GOLD);
+                cut(x-4,y-4,w+8,70,10,INK);
+                cut(x,y,w,62,8,0xda791e);
+                cut(x,y,w,59,8,GOLD);
                 box(x+7,y+1,w-14,4,0xffef98);
-                arrow(x+22,y+36,1,INK,4);
+                arrow(x+22,y+31,1,INK,4);
             } else {
-                cut(x,y,w,72,6,0x344b65);
-                cut(x+2,y+2,w-4,68,5,0x1c3049);
+                cut(x,y,w,62,6,0x344b65);
+                cut(x+2,y+2,w-4,58,5,0x1c3049);
             }
-            icon(i==TEAM?8:24+i,731,y+11,50);
-            bold(MODE[i],810,y+21,26,focus?INK:TEXT);
+            if(i==PAIR){icon(8,727,y+7,38);icon(8,756,y+19,35);box(768,y+32,11,9,CYAN);}
+            else icon(i==TEAM?8:24+i,731,y+7,47);
+            bold(MODE[i],810,y+18,24,focus?INK:TEXT);
             Game slot=p.slots[i];
             boolean resume=slot!=null && !slot.ended();
             String desc=resume?"第 "+slot.level+" 关   ·   "+slot.score+" 分":DESC[i];
-            text(desc,810,y+51,19,focus?0x503015:0xb4c8db);
+            text(desc,810,y+45,19,focus?0x503015:0xb4c8db);
             if (resume) {
-                cut(1120,y+17,77,39,4,focus?INK:0x32526b);
-                mid("续玩",1158,y+36,19,focus?GOLD:MINT);
+                cut(1120,y+12,77,39,4,focus?INK:0x32526b);
+                mid("续玩",1158,y+31,19,focus?GOLD:MINT);
             } else {
-                arrow(1175,y+36,1,focus?INK:0x7591ac,4);
+                arrow(1175,y+31,1,focus?INK:0x7591ac,4);
             }
         }
         box(0,631,1280,89,INK); box(0,631,1280,3,0x46556a);
@@ -215,7 +216,7 @@ final class Screen {
         for (int i=0;i<g.foes.size();i++) vehicle(g,g.foes.get(i));
         if (g.ally!=null) vehicle(g,g.ally);
         if (g.state!=LOST || g.coreLost) vehicle(g,g.player);
-        if (g.mode==TEAM) for(int i=0;i<3;i++) if(g.forts[i]>0) {
+        if (g.assault()) for(int i=0;i<3;i++) if(g.forts[i]>0) {
             int x=FORTS[i]%W*CELL,y=FORTS[i]/W*CELL;
             boolean locked=i==2&&g.forts[0]+g.forts[1]>0;
             cut(x+3,y+3,46,46,6,locked?MUTED:RED);
@@ -225,7 +226,7 @@ final class Screen {
         }
         for(int p=0;p<W*H;p++) if (g.map.land[p]==TREE) {
             int x=p%W, y=p/W;
-            if (near(g.player,x,y,.9f)) {
+            if (near(g.player,x,y,.9f)||g.mode==PAIR&&near(g.ally,x,y,.9f)) {
                 int layer=c.saveLayerAlpha(x*CELL,y*CELL,(x+1)*CELL,(y+1)*CELL,110,Canvas.ALL_SAVE_FLAG);
                 icon(4,x*CELL,y*CELL,CELL); c.restoreToCount(layer);
             } else icon(4,x*CELL,y*CELL,CELL);
@@ -245,13 +246,13 @@ final class Screen {
             float x=(s.x+.5f)*CELL,y=(s.y+.5f)*CELL;
             c.save(); c.rotate(90*s.dir,x,y);
             box(x-3,y+6,6,10,s.friendly?0xdc8527:0xb24241);
-            box(x-6,y-6,12,14,s.friendly?GOLD:RED);box(x-3,y-6,6,10,TEXT);
+            box(x-6,y-6,12,14,s.friendly?(s.assist&&g.mode==PAIR?CYAN:GOLD):RED);box(x-3,y-6,6,10,TEXT);
             c.restore();
         }
         for(int i=0;i<g.effects.size();i++) explode(g.effects.get(i));
         if (g.messageTime>0) {
             cut(322,12,240,42,5,INK);
-            mid(g.message,442,32,22,GOLD);
+            label(g.message,442,32,22,GOLD,BOLD,Paint.Align.CENTER,226);
         }
         if (g.freeze>0 || g.fortify>0 || g.player.shield>0) {
             int ticks=g.freeze>0?g.freeze:g.fortify>0?g.fortify:g.player.shield;
@@ -294,7 +295,7 @@ final class Screen {
             icon(29,x-11,y-d/2-12,22);
         }
         c.restore();
-        if (t.shield>0 || t.bonus || (g.freeze>0 && t.kind!=0)) {
+        if (t.shield>0 || t.bonus || (g.freeze>0 && t.kind!=0&&t.kind!=ALLY)) {
             int color=t.shield>0?CYAN:t.bonus?GOLD:0xa0e2ff;
             int a=t.bonus?6:12;
             int radius=(t.shield>0?25:23)+(g.time/7%2)*2;
@@ -303,12 +304,16 @@ final class Screen {
                 box(x+i*radius-2,y+j*radius-(j>0?a:0),3,a,color);
             }
         }
-        if(t.kind==TITAN||t.kind==ALLY){
+        if(t.kind==TITAN||t.kind==ALLY&&g.mode!=PAIR){
             float by=y<43?y+34:y-39;
             box(x-27,by,54,6,INK);box(x-26,by+1,52*t.hp/(t.kind==ALLY?3:g.bossHp),4,t.kind==ALLY?CYAN:RED);
         }
         if (t.flash>0) icon(29,x-16,y-16,32);
-        if (t.kind==0) {
+        if(g.mode==PAIR&&(t==g.player||t==g.ally)){
+            int by=(int)y+(y<44?34:-34);
+            cut((int)x-16,by-11,32,22,3,INK);
+            mid(t==g.player?"1P":"2P",x,by,16,t==g.player?GOLD:CYAN);
+        }else if (t.kind==0) {
             float top=y-34;
             if(y<39) top=y+34;
             arrow(x,top,top<y?2:0,INK,4);
@@ -355,7 +360,7 @@ final class Screen {
                 note=BOT[g.opponent()]+" · "+(g.foes.isEmpty()?"落败":STRATEGY[g.foes.get(0).plan]);
                 detail=g.rounds+" : "+g.defeats; break;
             case RUSH: note="连击倍率"; detail="× "+Math.max(1,g.chain); break;
-            case TEAM:
+            case TEAM:case PAIR:
                 note=g.forts[0]+g.forts[1]>0?"双塔防御":"总部防御";
                 detail=g.forts[0]+g.forts[1]>0?g.forts[0]+" + "+g.forts[1]:g.forts[2]+" / 4";break;
             default:
@@ -365,7 +370,9 @@ final class Screen {
         }
         mid(note,111,301,20,MUTED);number(detail,111,337,25,TEXT,162);
         icon(23,28,362,29);bold("×"+g.lives,62,378,19,TEXT);
-        icon(29,111,365,24);bold("Lv."+g.power,140,378,19,GOLD);
+        if(g.mode==PAIR){
+            bold("1P ×"+g.power,94,378,17,GOLD);bold("2P ×"+g.secondPower,146,378,17,CYAN);
+        }else{icon(29,111,365,24);bold("Lv."+g.power,140,378,19,GOLD); }
         if(!v.touch){
             mid("得分排行",111,432,22,CYAN);
             for(int i=0;i<5;i++){
@@ -383,7 +390,7 @@ final class Screen {
         mid(MODE[g.mode]+"   /   玩法帮助",640,197,33,GOLD);
         mid(DESC[g.mode],640,267,27,TEXT);
         mid("方向键移动，默认自动开火，按 OK 补射或长按连发",640,331,23,TEXT);
-        mid("手机左手按住方向盘滑动换向，右手按 OK 或按住战场开火",640,383,23,TEXT);
+        mid(g.mode==PAIR?"金色 1P 与蓝色 2P 共用生命和积分，分别升级火力":"手机左手按住方向盘滑动换向，右手按 OK 或按住战场开火",640,383,23,TEXT);
         mid("按返回键暂停，可切换自动开火、速度和音效",640,435,23,MUTED);
         cut(383,487,514,60,6,GOLD);
         mid("OK  /  返回键  /  轻触关闭",640,517,22,INK);

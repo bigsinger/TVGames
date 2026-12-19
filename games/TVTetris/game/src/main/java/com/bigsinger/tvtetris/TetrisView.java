@@ -220,7 +220,6 @@ final class TetrisView extends View {
                 handleDownKey(repeatCount);
                 return true;
             case KeyEvent.KEYCODE_DPAD_UP:
-            case KeyEvent.KEYCODE_BUTTON_B:
                 lastDownTapAt = 0L;
                 if (repeatCount == 0 && engine.rotateClockwise()) {
                     soundEffects.rotate();

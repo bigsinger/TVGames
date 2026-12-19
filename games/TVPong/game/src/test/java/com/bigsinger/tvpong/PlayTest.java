@@ -35,4 +35,20 @@ public class PlayTest {
             if(m==2)assertEquals(0,p.a);else assertTrue(p.a>0);
         }
     }
+
+    @Test public void independentBatsAndServing() throws Exception {
+        Play p=new Play();p.start(3,817);
+        p.held=Game.U;p.secondHeld=Game.D;p.tick();
+        assertEquals(312,p.left,0);assertEquals(328,p.right,0);
+        Play q=(Play)Game.read(p.snapshot(),Play.class);
+        assertEquals(-1,q.held);assertEquals(-1,q.secondHeld);
+        q.secondKey(Game.A);assertFalse(q.moving);q.key(Game.A);
+        assertTrue(q.moving);assertTrue(q.vx>0);
+        for(int i=0;i<60;i++)q.tick();
+        assertEquals(328,q.right,0);
+        q.point(true);assertEquals(0,q.server());q.point(false);assertEquals(1,q.server());
+        q.key(Game.A);assertFalse(q.moving);q.secondKey(Game.A);assertTrue(q.vx<0);
+        for(int i=0;i<6;i++)q.point(false);
+        assertEquals(1,q.result);assertTrue(q.note.contains("2P"));assertEquals(7,q.b);
+    }
 }

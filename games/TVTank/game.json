@@ -3,7 +3,7 @@
   "namespace": "com.bigsinger.tvtank",
   "activity": "com.bigsinger.tvtank.MainActivity",
   "title": "坦克大战",
-  "subtitle": "守卫基地，迎战装甲军团",
+  "subtitle": "守卫基地，双人联手攻坚",
   "minSdk": 19,
   "prefix": "tank"
 }

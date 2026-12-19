@@ -3,7 +3,7 @@
   "namespace": "com.bigsinger.tvpong",
   "activity": "com.bigsinger.tvpong.MainActivity",
   "title": "极光乒乓",
-  "subtitle": "找准拍面落点，挑战球馆对手",
+  "subtitle": "球馆挑战，双人同屏对打",
   "minSdk": 19,
   "prefix": "tvpong",
   "arcade": true

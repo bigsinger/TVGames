@@ -7,7 +7,7 @@ import static com.bigsinger.tvtank.Battlefield.*;
 /** 逻辑固定为每秒 60 步，所有冷却和移动均只随模拟时间前进。 */
 final class Game implements Serializable {
     private static final long serialVersionUID = 1L;
-    static final int GUARD=0, FLAGS=1, DUEL=2, RUSH=3, BOSS=4, TEAM=5, MODE_COUNT=6;
+    static final int GUARD=0, FLAGS=1, DUEL=2, RUSH=3, BOSS=4, TEAM=5, PAIR=6, MODE_COUNT=7;
     static final int[] FORTS={2*W+3,2*W+13,8};
     static final int[] FLAG_CELLS = { 2*W+1, 4*W+8, 2*W+15 };
     static final int[] DX = {0,1,0,-1}, DY = {-1,0,1,0};
@@ -66,6 +66,8 @@ final class Game implements Serializable {
     Tank player,ally;
     int[] forts;
     int repair,objective;
+    int secondPower=1,secondSlide;
+    boolean assault(){return mode==TEAM||mode==PAIR;}
     boolean twins;
     final ArrayList<Tank> foes = new ArrayList<>();
     final ArrayList<Shell> shells = new ArrayList<>();
@@ -77,6 +79,7 @@ final class Game implements Serializable {
     Game(int mode, int speed, long id) {
         this.mode=mode; this.speed=speed; this.id=id;
         random=(int)(id ^ (id>>>32));
+        if(mode==PAIR)lives=5;
         nextMap();
     }
 
@@ -87,6 +90,7 @@ final class Game implements Serializable {
 
     private void nextMap() {
         map=new Battlefield(mode,level);
+        if(mode==PAIR){ally=null;secondSlide=0;if(level>1)lives=Math.min(6,lives+1);}
         foes.clear(); shells.clear(); effects.clear();
         armor=3; state=ACTIVE; item=-1;
         time=spawned=kills=flags=rounds=defeats=freeze=fortify=transition=slide=messageTime=0;
@@ -102,16 +106,18 @@ final class Game implements Serializable {
                 foes.get(1).cooldown+=55;
                 notice("正面装甲  ·  绕到侧后开火");
             } else {
-                if (mode==TEAM) {
+                if (assault()) {
                     forts=new int[]{3,3,4};repair=0;objective=choose(2);
-                    deploy();spawn(8,HEAVY);foes.get(0).y=3;
-                    notice("联手击破两座红塔，再攻总部");
+                    if(mode==PAIR)respawnSecond();else deploy();
+                    spawn(8,HEAVY);foes.get(0).y=3;
+                    notice(mode==PAIR?"分路拆塔  ·  合攻总部":"联手击破两座红塔，再攻总部");
                 } else spawn(8,SCOUT);
                 spawn(1,SCOUT); spawn(15,FAST);
                 // 把额外的侦察车布在友军进攻的一翼，分担玩家与队友的两路火力。
-                if (mode==TEAM) spawn(objective==0?5:11,SCOUT);
+                if (assault()) spawn(objective==0?5:11,SCOUT);
+                if(mode==PAIR)spawn(objective==0?11:5,SCOUT);
             }
-            spawnWait=mode==TEAM?165:210;
+            spawnWait=mode==PAIR?130:mode==TEAM?165:210;
         }
         if (mode!=DUEL) {
             item=STAR; itemPos=9*W+5;
@@ -146,8 +152,17 @@ final class Game implements Serializable {
 
     int opponent() { return (level-1+rounds+defeats)%3; }
 
+    private void respawnSecond(){
+        for(int i=0;i<W;i++){
+            int col=(11+i)%W;
+            if(free(ally,col,12)){
+                ally=new Tank(ALLY,col,12,1);ally.dir=0;ally.shield=150;secondSlide=0;
+                return;
+            }
+        }
+    }
     private void respawn() {
-        int x=mode==GUARD || mode==FLAGS ? 5 : 8;
+        int x=mode==GUARD || mode==FLAGS || mode==PAIR ? 5 : 8;
         for (int i=0;i<W;i++) {
             int col=(x+i)%W;
             if (free(player,col,12)) { x=col; break; }
@@ -167,9 +182,9 @@ final class Game implements Serializable {
     private static final int[] GATES={1,8,15}, TEAM_GATES={1,5,11,15};
     private void reinforce() {
         if (mode==BOSS || mode==DUEL || (mode==GUARD && spawned>=quota)) return;
-        int limit=mode==RUSH ? 5 : Math.min(5,(mode==TEAM?4:3)+level/3);
+        int limit=mode==RUSH||mode==PAIR ? 5 : Math.min(5,(mode==TEAM?4:3)+level/3);
         if (foes.size()>=limit || --spawnWait>0) return;
-        int[] gates=mode==TEAM?TEAM_GATES:GATES; // 协同模式中央是总部
+        int[] gates=assault()?TEAM_GATES:GATES; // 协同模式中央是总部
         int offset=choose(gates.length);
         for (int i=0;i<gates.length;i++) {
             int x=gates[(i+offset)%gates.length];
@@ -178,7 +193,7 @@ final class Game implements Serializable {
             int kind=(spawned%5==4) ? HEAVY : choose(3)==0 ? FAST : SCOUT;
             spawn(x,kind);
             spawnWait=Math.max(105,205-8*Math.min(level,13))+(1-speed)*20;
-            if (mode==TEAM) spawnWait=Math.max(90,spawnWait*4/5);
+            if (assault()) spawnWait=Math.max(90,spawnWait*(mode==PAIR?3:4)/5);
             return;
         }
     }
@@ -218,10 +233,10 @@ final class Game implements Serializable {
         return true;
     }
 
-    private void drive(int direction) {
+    private int drive(Tank player,int direction,int slide) {
         if (direction<0 && slide>0) { direction=player.dir; slide--; }
         else slide=0;
-        if (direction<0) return;
+        if (direction<0) return 0;
         player.dir=direction;
         // 转弯时辅助对准巷口，避免单键遥控器在半格处卡墙。
         boolean vertical=DX[direction]==0;
@@ -233,30 +248,34 @@ final class Game implements Serializable {
             if (free(player,x,y)) { player.x=x; player.y=y; }
         }
         if (move(player,3.45f/60) && map.land[cell(player.x,player.y)]==ICE && slide==0) slide=9;
+        return slide;
     }
 
     void fire(Tank t) {
         if (t.cooldown>0) return;
-        boolean ours=t==player;
+        boolean second=mode==PAIR&&t==ally;
+        boolean ours=t==player||second;
+        int strength=second?secondPower:power;
         if (ours) {
             int count=0;
-            for (int i=0;i<shells.size();i++) if (shells.get(i).friendly&&!shells.get(i).assist) count++;
-            if (count>=power+1) return;
+            for (int i=0;i<shells.size();i++) if (shells.get(i).friendly&&shells.get(i).assist==second) count++;
+            if (count>=strength+1) return;
         }
         t.recoil=4;
-        shells.add(new Shell(t,0,ours?power:1));
+        shells.add(new Shell(t,0,ours?strength:1));
         if (t.kind==TITAN) {
             t.vent=48;
             shells.add(new Shell(t,.78f,1));
             shells.add(new Shell(t,-.78f,1));
         }
-        t.cooldown=ours ? 23-power*4 : Math.max(62,116-4*Math.min(level,10))-speed*8+choose(36);
-        if (t.kind==ALLY) t.cooldown=38+choose(14);
+        t.cooldown=ours ? 23-strength*4 : Math.max(62,116-4*Math.min(level,10))-speed*8+choose(36);
+        if (t.kind==ALLY&&!second) t.cooldown=38+choose(14);
         if (t.kind==RIVAL) t.cooldown=(opponent()==SENTINEL?45:56)+choose(28);
         if (ours) sound=Math.max(sound,SHOT);
     }
 
-    void step(int direction,boolean trigger) {
+    void step(int direction,boolean trigger) {step(direction,trigger,-1,false);}
+    void step(int direction,boolean trigger,int other,boolean otherFire) {
         if (state==CLEARED) {
             if (--transition<=0) { level++; nextMap(); }
             return;
@@ -271,9 +290,14 @@ final class Game implements Serializable {
         if (freeze>0) freeze--;
         for (int i=effects.size()-1;i>=0;i--) if (++effects.get(i).age>=38) effects.remove(i);
         player.tick();
-        drive(direction);
+        slide=drive(player,direction,slide);
         if (trigger) fire(player);
-        collect();
+        collect(player);
+        if(mode==PAIR){
+            ally.tick();secondSlide=drive(ally,other,secondSlide);
+            if(otherFire)fire(ally);
+            collect(ally);
+        }
         if (state!=ACTIVE) return;
         if (mode==TEAM) {
             if (ally==null && --repair<=0) deploy();
@@ -289,7 +313,7 @@ final class Game implements Serializable {
             Shell s=shells.get(i);
             if (s.dir<0) { shells.remove(i); continue; }
             if (!s.friendly && freeze>0) continue;
-            float distance=(s.friendly?9+power:5+speed*.70f)/60;
+            float distance=(s.friendly?9+(mode==PAIR&&s.assist?secondPower:power):5+speed*.70f)/60;
             s.x+=DX[s.dir]*distance; s.y+=DY[s.dir]*distance;
             if (impact(s,i)) {
                 if (shells.isEmpty()) break; // 对决换轮清空炮弹
@@ -309,10 +333,10 @@ final class Game implements Serializable {
             return true;
         }
         if (tile==CORE) {
-            if (mode==TEAM && s.friendly) {
+            if (assault() && s.friendly) {
                 for (int i=0;i<3;i++) if (at==FORTS[i]) {
-                    if (i==2&&(forts[0]+forts[1]>0||s.assist)) {
-                        if (!s.assist && messageTime==0) notice("先击毁左右两座防御塔");
+                    if (i==2&&(forts[0]+forts[1]>0||(s.assist&&mode==TEAM))) {
+                        if ((!s.assist||mode==PAIR) && messageTime==0) notice("先击毁左右两座防御塔");
                         break;
                     }
                     if (--forts[i]==0) {
@@ -321,7 +345,7 @@ final class Game implements Serializable {
                         if (i==2) clear();
                         else {
                             objective=1-i;
-                            notice(forts[0]+forts[1]==0?"总部解锁  ·  由你发起总攻":"外塔已破  ·  转向另一侧");
+                            notice(forts[0]+forts[1]==0?(mode==PAIR?"总部解锁  ·  全力进攻":"总部解锁  ·  由你发起总攻"):"外塔已破  ·  转向另一侧");
                         }
                     }
                     break;
@@ -354,6 +378,12 @@ final class Game implements Serializable {
                 return true;
             }
         } else if (ally!=null && near(ally,s.x,s.y,.45f)) {
+            if (ally.shield==0 && mode==PAIR) {
+                effects.add(new Impact(ally.x,ally.y,0));sound=BOOM;
+                if(--lives<=0)lost();
+                else{secondPower=Math.max(1,secondPower-1);respawnSecond();notice("2P 增援  ·  剩余 "+lives);}
+                return true;
+            }
             if (ally.shield==0) {
                 if (--ally.hp==0) {
                     effects.add(new Impact(ally.x,ally.y,0));ally=null;repair=240;
@@ -366,7 +396,8 @@ final class Game implements Serializable {
                 effects.add(new Impact(player.x,player.y,0)); sound=BOOM;
                 if (--lives<=0) { if (mode==DUEL) defeats++; lost(); }
                 else if (mode==DUEL) { defeats++; startRound(); notice("对手得分"); }
-                else { power=Math.max(1,power-1); respawn(); slide=0; }
+                else { power=Math.max(1,power-1); respawn(); slide=0;
+                    if(mode==PAIR)notice("1P 增援  ·  剩余 "+lives); }
             } else spark(s.x,s.y);
             return true;
         }
@@ -402,8 +433,8 @@ final class Game implements Serializable {
 
     void notice(String text) { message=text; messageTime=95; }
 
-    private void collect() {
-        int p=cell(player.x,player.y);
+    private void collect(Tank collector) {
+        int p=cell(collector.x,collector.y);
         if (mode==FLAGS) {
             for (int i=0;i<3;i++) if ((flags&(1<<i))==0 && p==FLAG_CELLS[i]) {
                 flags|=1<<i; score+=350; sound=BONUS;
@@ -414,8 +445,11 @@ final class Game implements Serializable {
         if (item<0 || p!=itemPos) return;
         int type=item; item=-1; score+=100; sound=BONUS;
         switch (type) {
-            case STAR: power=Math.min(3,power+1); notice("火力  Lv."+power); break;
-            case SHIELD: player.shield=540; notice("无敌护盾"); break;
+            case STAR:
+                if(collector==ally){secondPower=Math.min(3,secondPower+1);notice("2P 火力  Lv."+secondPower);}
+                else{power=Math.min(3,power+1);notice((mode==PAIR?"1P ":"")+"火力  Lv."+power);}
+                break;
+            case SHIELD: collector.shield=540; notice("无敌护盾"); break;
             case CLOCK: freeze=360; notice("敌军冻结"); break;
             case BOMB:
                 for (int i=foes.size()-1;i>=0;i--) {

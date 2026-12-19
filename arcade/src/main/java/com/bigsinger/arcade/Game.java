@@ -19,6 +19,11 @@ public abstract class Game implements Serializable {
     public boolean repeat=false;
     public transient int held=-1,sound=-1;
     public transient int secondary=-1;
+    public transient int secondHeld=-1;
+    public boolean localPair(){return false;}
+    public void secondKey(int k){}
+    public void secondTouch(float x,float y,boolean first){if(first)secondKey(A);}
+    public String seatLabel(int number){return "玩家 "+number;}
     private int seed=217;
     public Game(String title,String topic,int color,String[] modes,String[] goals){
         this.title=title;this.topic=topic;this.color=color;this.modes=modes;this.goals=goals;
@@ -91,7 +96,7 @@ public abstract class Game implements Serializable {
         }){
             Game g=(Game)in.readObject();
             if(!type.isInstance(g)||g.mode<0||g.mode>=g.modes.length)throw new InvalidObjectException("mode");
-            g.held=-1;g.sound=g.secondary=-1;return g;
+            g.held=g.secondHeld=-1;g.sound=g.secondary=-1;return g;
         }
     }
 }

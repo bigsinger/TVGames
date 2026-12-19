@@ -1,6 +1,6 @@
 package com.bigsinger.tvtetris;
 
-import android.app.Activity;
+import com.bigsinger.controls.ControllerActivity;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -9,7 +9,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 
-public final class MainActivity extends Activity {
+public final class MainActivity extends ControllerActivity {
     private static final long BACK_EXIT_WINDOW_MS = 2000L;
 
     private TetrisView gameView;
@@ -29,8 +29,12 @@ public final class MainActivity extends Activity {
         gameView.requestFocus();
     }
 
-    @Override
-    public boolean dispatchKeyEvent(KeyEvent event) {
+    @Override protected boolean repeatAxis(){return true;}
+    @Override protected boolean control(KeyEvent event) {
+        if(event.getKeyCode()==KeyEvent.KEYCODE_BACK){
+            if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0)onBackPressed();
+            return true;
+        }
         if (event.getKeyCode() != KeyEvent.KEYCODE_BACK
                 && event.getAction() == KeyEvent.ACTION_DOWN
                 && gameView != null
@@ -38,7 +42,7 @@ public final class MainActivity extends Activity {
             lastBackPress = 0;
             return true;
         }
-        return super.dispatchKeyEvent(event);
+        return false;
     }
 
     @Override

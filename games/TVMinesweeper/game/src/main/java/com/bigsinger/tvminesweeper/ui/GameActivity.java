@@ -1,6 +1,6 @@
 package com.bigsinger.tvminesweeper.ui;
 
-import android.app.Activity;
+import com.bigsinger.controls.ControllerActivity;
 import android.content.Context;
 import android.media.AudioManager;
 import android.os.Build;
@@ -30,7 +30,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** 组织电视界面、遥控器输入、对局计时及后台存储，棋盘规则由独立引擎负责。 */
-public final class GameActivity extends Activity implements BoardView.Callback, KeyHandler.Target {
+public final class GameActivity extends ControllerActivity implements BoardView.Callback, KeyHandler.Target {
     private static final String TAG = "TVMinesweeper";
     private static final long FRAME_INTERVAL_MS = 250L;
     private static final long SAVE_DELAY_MS = 400L;
@@ -142,12 +142,13 @@ public final class GameActivity extends Activity implements BoardView.Callback, 
     }
 
     /** 所有遥控器按键从这里交给同一个分发器，弹层也复用该分发器。 */
-    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+    @Override protected boolean repeatAxis(){return true;}
+    @Override protected boolean control(KeyEvent event) {
         int key = event.getKeyCode();
         if (board != null && event.getAction() == KeyEvent.ACTION_DOWN &&
                 ((key >= KeyEvent.KEYCODE_DPAD_UP && key <= KeyEvent.KEYCODE_DPAD_CENTER)
                 || key == KeyEvent.KEYCODE_ENTER || key == KeyEvent.KEYCODE_BUTTON_A)) board.useRemote();
-        return keys != null && keys.dispatch(event) || super.dispatchKeyEvent(event);
+        return keys != null && keys.dispatch(event);
     }
 
     /** 某些电视系统通过平台选项菜单回调进入菜单，统一显示游戏难度弹层。 */

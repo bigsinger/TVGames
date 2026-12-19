@@ -12,6 +12,7 @@ android {
 apply from: rootProject.file('gradle/release.gradle')
 
 dependencies {
+    implementation project(':controls')
     library.each { id, info -> implementation project(":${id}:game") }
     testImplementation 'junit:junit:4.13.2'
 }

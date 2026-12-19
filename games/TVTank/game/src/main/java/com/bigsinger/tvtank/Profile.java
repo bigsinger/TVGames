@@ -2,7 +2,7 @@ package com.bigsinger.tvtank;
 
 import java.io.Serializable;
 
-/** 六个独立进度与总积分始终在同一个快照中提交。 */
+/** 各模式进度与总积分始终在同一个快照中提交。 */
 final class Profile implements Serializable {
     private static final long serialVersionUID = 1L;
     static final class Record implements Serializable {
@@ -30,7 +30,11 @@ final class Profile implements Serializable {
     void toggleFire() { autoFire=!automatic(); }
 
     void step(int direction,boolean manualFire) {
-        game().step(direction,manualFire || automatic());
+        step(direction,manualFire,-1,false);
+    }
+
+    void step(int direction,boolean manualFire,int second,boolean secondFire) {
+        game().step(direction,manualFire || automatic(),second,secondFire || automatic());
         update();
     }
 

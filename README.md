@@ -8,12 +8,14 @@
 
 **只想在桌面保留一个图标**　只安装文件名以 `TVGames-release-` 开头的合集。开发机可用 `.\tools\install-hub.ps1` 覆盖安装到雷电。独立版需要单独图标和数据空间。
 
+**[手柄和本地双人](docs/使用帮助.md#手柄和本地双人)**　十字键或左摇杆选方向，A 确认，B 返回。两人可在[坦克大战](games/TVTank/使用帮助.md)选择「双人攻坚」，或在[极光乒乓](games/TVPong/使用帮助.md)选择「双人对打」。进入后两人依次按 A 加入。
+
 ## 从这里开始
 
 | 想玩 | 游戏与操作 |
 | --- | --- |
 | 动作与射击 | [裂隙突击](games/TVRift/使用帮助.md) 自动跑射、解救人质、载具突击和八区机甲战，[飞机大战](games/TVPlane/使用帮助.md) 自动连射、[打砖块](games/TVBrick/使用帮助.md) 五类砖阵、[星轨弹珠](games/TVMarble/使用帮助.md) 长按寻找同色珠 |
-| 休闲 | [倒瓶子](games/TVBottle/使用帮助.md) 分色装瓶、[2048](games/TVMerge/使用帮助.md) 三档目标、[连连看](games/TVLink/使用帮助.md) 两折配对、[消消乐](games/TVGem/使用帮助.md) 交换连锁 |
+| 休闲 | [倒瓶子](games/TVBottle/使用帮助.md) 分色装瓶、[2048](games/TVMerge/使用帮助.md) 选中单块、逐格合并、[连连看](games/TVLink/使用帮助.md) 两折配对、[消消乐](games/TVGem/使用帮助.md) 交换连锁 |
 | 益智 | [推箱子](games/TVSokoban/使用帮助.md) 36 张新地图、[贪吃蛇](games/TVSnake/使用帮助.md) 五种规则、[数独](games/TVSudoku/使用帮助.md) 24 题 |
 | 剧情与探索 | [魔塔 · 守灯人](games/TVTower/使用帮助.md) 十二层剧情、[弹弓拆堡](games/TVSling/使用帮助.md) 三种弹药 |
 | 棋类 | [棋局雅集](games/TVBoard/使用帮助.md) 七个棋种、五档人机难度 |

@@ -1,12 +1,12 @@
 package com.bigsinger.tvtank;
 
-import android.app.Activity;
+import com.bigsinger.controls.ControllerActivity;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 
-public final class MainActivity extends Activity {
+public final class MainActivity extends ControllerActivity {
     private TankView game;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -32,10 +32,10 @@ public final class MainActivity extends Activity {
         else if (game!=null) game.suspend();
     }
 
-    @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        if (game!=null && game.key(event)) return true;
-        return super.dispatchKeyEvent(event);
+    @Override protected boolean control(KeyEvent event) {
+        return game!=null && game.key(event);
     }
+    @Override protected void disconnected(int id){if(game!=null)game.disconnected(id);}
 
     @Override public void onBackPressed() { game.back(); }
 

@@ -2,6 +2,8 @@ package com.bigsinger.arcade;
 
 import android.annotation.SuppressLint;
 import com.bigsinger.controls.ThumbInput;
+import com.bigsinger.controls.LocalPlayers;
+import com.bigsinger.controls.JoinPanel;
 import com.bigsinger.controls.ThumbPad;
 import android.content.*;
 import android.graphics.*;
@@ -36,6 +38,21 @@ final class Deck extends View {
     private final String[] pause={"继续游戏","音效","重新开始","选择模式","保存并退出","？  玩法帮助"};
     private Game game;
     private final ThumbPad pad=new ThumbPad();
+    private final LocalPlayers players=new LocalPlayers();
+    private final JoinPanel joinPanel=new JoinPanel();
+    private int directionDevice=LocalPlayers.TOUCH;
+    private boolean waiting(){return page==PLAY&&game.localPair()&&!players.ready();}
+    private void join(int id){
+        if(players.join(id)){
+            if(id==LocalPlayers.TOUCH)touchPad=true;
+            else if(players.seat(LocalPlayers.TOUCH)==0)touchPad=false;
+            last=residual=0;lastBack=0;play(0);invalidate();
+        }
+    }
+    void disconnected(int id){
+        if(players.lost(id))suspend();
+        else if(page==PLAY&&!game.localPair()&&id==directionDevice)clearInput();
+    }
     private boolean touchPad;
     private int boardId=-1,lastInput=-1;
     private int helpReturn;
@@ -198,7 +215,7 @@ final class Deck extends View {
     String state(){
         return "page="+page+" focus="+focus+" mode="+game.mode+" t="+game.t+" score="+game.score+
             " level="+game.level+" inputs="+actions+" audio="+played+" muted="+muted+" saved="+(!failed&&!blocked)+
-            " track="+track+" touch="+touchPad+" held="+game.held+" lastKey="+lastInput+" ok="+pad.input.pressing()+
+            " joined="+players.count()+" p2held="+game.secondHeld+" track="+track+" touch="+touchPad+" held="+game.held+" lastKey="+lastInput+" ok="+pad.input.pressing()+
             " title="+game.title+" status="+game.status+" / "+game.detail+" / "+(touchPad?game.touchLabel():game.confirm)+" "+game.visibleState();
     }
     private void play(int id){
@@ -225,6 +242,8 @@ final class Deck extends View {
         if(audio.play(sounds[id],gain,gain,id==6||id==7?4:id>=3?2:1,0,rate)!=0)played++;
     }
     private void change(int state){
+        if(state==MENU||state==OVER)players.clear();
+        if(state==PLAY&&game.localPair()&&players.ready())touchPad=players.seat(LocalPlayers.TOUCH)>0;
         if(state!=PLAY)stopMusic();
         if(state!=PLAY)stopMotor();
         if(remix&&page==PLAY&&state==PAUSE&&hasWindowFocus())play(11);
@@ -275,6 +294,7 @@ final class Deck extends View {
         failed=!e.commit();return !failed;
     }
     void suspend(){
+        players.clear();
         if(page==PLAY||page==RESET||page==HELP)change(PAUSE);
         if(page==PAUSE)save();
         audio.autoPause();
@@ -294,6 +314,10 @@ final class Deck extends View {
         invalidate();
     }
     private void back(){
+        if(waiting()){
+            if(save()){prefs.edit().putBoolean("resume",false).apply();change(MENU);}
+            lastBack=0;return;
+        }
         long now=SystemClock.uptimeMillis();
         if(page==MENU||page==OVER)host.finish();
         else if(page==RESET)change(PAUSE);
@@ -303,7 +327,19 @@ final class Deck extends View {
         else change(PLAY);
         lastBack=now;
     }
-    void up(int k){if(game.held==k)game.held=-1;}
+    void up(int k,int id){
+        if(page!=PLAY||waiting())return;
+        if(game.localPair()){
+            if(players.seat(id)==2){if(game.secondHeld==k)game.secondHeld=-1;return;}
+            if(players.seat(id)!=1)return;
+        }
+        if(directionDevice==id&&game.held==k)game.held=-1;
+    }
+    private boolean second(int id){return game.localPair()&&players.seat(id)==2;}
+    private void secondDown(int k){
+        if(k<A)game.secondHeld=k;
+        lastInput=k;lastBack=0;actions++;game.secondKey(k);check();
+    }
     void down(int k){
         if(k==6||page==HELP){
             lastBack=0;
@@ -352,12 +388,21 @@ final class Deck extends View {
     private int first(){return page==MENU?376-rows()*pitch()/2:411-rows()*34;}
     private void clearInput(){
         pad.input.clear();
-        boardId=game.held=-1;
+        boardId=game.held=game.secondHeld=-1;
         game.resetInput();
         heldFor=0;
     }
-    void hardware(int k){
-        if(k<=A&&touchPad){
+    void hardware(int k,int id){
+        if(waiting()){
+            if(k==A)join(id);else if(k==5)back();
+            return;
+        }
+        if(page==PLAY&&game.localPair()&&k<=A){
+            if(players.seat(id)==0)return;
+            if(second(id)){secondDown(k);return;}
+        }
+        if(k<A)directionDevice=id;
+        if(k<=A&&touchPad&&!(page==PLAY&&players.seat(LocalPlayers.TOUCH)!=0)){
             if(boardId>=0||pad.input.active())clearInput();
             touchPad=false;
             invalidate();
@@ -365,11 +410,15 @@ final class Deck extends View {
         down(k);
     }
     private void steer(int k){
-        if(k==ThumbInput.IDLE)game.held=-1;
-        else if(k>=L&&k<A)down(k);
+        if(k==ThumbInput.IDLE)up(second(LocalPlayers.TOUCH)?game.secondHeld:game.held,LocalPlayers.TOUCH);
+        else if(k>=L&&k<A){
+            if(second(LocalPlayers.TOUCH))secondDown(k);
+            else{directionDevice=LocalPlayers.TOUCH;down(k);}
+        }
     }
     @Override public boolean performClick(){
         super.performClick();
+        if(page==PLAY&&second(LocalPlayers.TOUCH)){secondDown(A);return true;}
         if(page==PLAY&&game.touchKey()!=A){
             lastBack=0;lastInput=game.touchKey();
             actions++;game.key(lastInput);check();
@@ -379,8 +428,19 @@ final class Deck extends View {
     @Override public boolean onTouchEvent(MotionEvent e){
         if(zoom<=0)return true;
         int a=e.getActionMasked();
+        if(waiting()){
+            if(a==MotionEvent.ACTION_DOWN)join(LocalPlayers.TOUCH);
+            return true;
+        }
+        if(page==PLAY&&game.localPair()&&players.seat(LocalPlayers.TOUCH)==0){
+            if(a==MotionEvent.ACTION_DOWN)down(5);
+            return true;
+        }
         if(a==MotionEvent.ACTION_CANCEL){
-            clearInput();invalidate();return true;
+            if(page==PLAY&&game.localPair()){
+                steer(ThumbInput.IDLE);pad.input.clear();boardId=-1;game.releaseTouch();
+            }else clearInput();
+            invalidate();return true;
         }
         if(a==MotionEvent.ACTION_MOVE){
             if(page!=PLAY)return true;
@@ -388,7 +448,7 @@ final class Deck extends View {
                 int id=e.getPointerId(i);
                 float x=(e.getX(i)-ox)/zoom,y=(e.getY(i)-oy)/zoom;
                 if(id==boardId){
-                    game.touch(clip((x-fieldX)/scale,0,799),clip((y-fieldY)/scale,0,639),false);check();
+                    boardTouch(clip((x-fieldX)/scale,0,799),clip((y-fieldY)/scale,0,639),false);check();
                 }else steer(pad.input.move(id,x,y));
                 if(page!=PLAY)break;
             }
@@ -396,14 +456,15 @@ final class Deck extends View {
         }
         int i=e.getActionIndex(),id=e.getPointerId(i);
         if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_POINTER_UP){
-            if(pad.input.release(id)==ThumbInput.IDLE)game.held=-1;
+            if(pad.input.release(id)==ThumbInput.IDLE)steer(ThumbInput.IDLE);
             if(id==boardId){boardId=-1;game.releaseTouch();check();}
             invalidate();
             return true;
         }
         if(a!=MotionEvent.ACTION_DOWN&&a!=MotionEvent.ACTION_POINTER_DOWN)return true;
         if(a==MotionEvent.ACTION_DOWN&&!touchPad){
-            game.held=-1;touchPad=true;invalidate();
+            if(!second(LocalPlayers.TOUCH))game.held=-1;
+            touchPad=true;invalidate();
         }
         float x=(e.getX(i)-ox)/zoom,y=(e.getY(i)-oy)/zoom;
         if(page!=PLAY){
@@ -428,10 +489,14 @@ final class Deck extends View {
         if(k==ThumbInput.OK)performClick();
         else if(k!=ThumbInput.OUTSIDE)steer(k);
         else if(boardId<0&&!pad.input.steering()&&x>=fieldX&&x<fieldX+800*scale&&y>=fieldY&&y<fieldY+640*scale){
-            boardId=id;game.touch((x-fieldX)/scale,(y-fieldY)/scale,true);check();
+            boardId=id;boardTouch((x-fieldX)/scale,(y-fieldY)/scale,true);check();
         }
         invalidate();
         return true;
+    }
+    private void boardTouch(float x,float y,boolean first){
+        if(second(LocalPlayers.TOUCH))game.secondTouch(x,y,first);
+        else game.touch(x,y,first);
     }
     private void advance(){
         long n=System.nanoTime();
@@ -453,6 +518,7 @@ final class Deck extends View {
         pad.input.layout(ox/zoom);
         c.drawColor(0xff070e20);c.save();c.translate(ox,oy);c.scale(zoom,zoom);
         if(page==MENU)menu();
+        else if(waiting())joinPanel.draw(c,players,game.seatLabel(1),game.seatLabel(2));
         else{
             if(page==PLAY)advance();
             playfield(c);
@@ -586,7 +652,7 @@ final class Deck extends View {
         c.translate(0,22*(1-f)*(1-f));
         p.box(322,474,636,131,shade(color,.6f),24);
         p.box(326,478,628,123,INK,21);
-        p.text(won?"挑战成功":"本局结束",640,516,35,color);
+        p.text(game.localPair()?"比赛结束":won?"挑战成功":"本局结束",640,516,35,color);
         p.word(game.note+"   ·   "+game.score+" 分   ·   "+clock(game.t),640,566,22,W,577,0);
         if(won)for(int i=0;i<38;i++){
             float x=640+(i%2==0?1:-1)*(90+((i*73)%330)*v);
@@ -600,7 +666,7 @@ final class Deck extends View {
         int a=game.result<0?F:game.color,y=first(),n=rows();
         p.box(362,y-153,556,n*68+179,shade(a,.55f),18);
         p.box(365,y-150,550,n*68+173,INK,16);
-        String title=page==PAUSE?"游戏暂停":page==RESET?"重新开始？":game.result==1?"挑战成功":"本局结束";
+        String title=page==PAUSE?"游戏暂停":page==RESET?"重新开始？":game.localPair()?"比赛结束":game.result==1?"挑战成功":"本局结束";
         p.text(title,640,y-102,36,a);
         String sub=page==PAUSE?(failed?"保存失败，请检查空间":"进度已保存  ·  返回键继续"):
                 page==RESET?"当前模式的进度将被替换":game.note+"    得分 "+game.score;

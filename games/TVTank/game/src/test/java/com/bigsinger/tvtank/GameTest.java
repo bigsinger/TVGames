@@ -36,7 +36,7 @@ public final class GameTest {
                 }
                 if (!change) break;
             }
-            check(seen[1] && seen[15] && (m==TEAM?seen[W+8]:seen[8]),"出生点阻断 "+m+" "+stage);
+            check(seen[1] && seen[15] && ((m==TEAM||m==PAIR)?seen[W+8]:seen[8]),"出生点阻断 "+m+" "+stage);
             if (m==FLAGS) for (int p:FLAG_CELLS) check(seen[p],"旗帜阻断 "+stage);
         }
     }
@@ -145,7 +145,7 @@ public final class GameTest {
             for (int i=0;i<300;i++) {
                 int direction=i<60?-1:(i/40)%4;
                 p.step(direction,i%2==0 && i>60);
-                reference.step(direction,true);
+                reference.step(direction,true,-1,true);
                 check(p.game().shells.size()==reference.shells.size() &&
                         p.game().player.cooldown==reference.player.cooldown &&
                         p.game().score==reference.score,"自动和长按射速一致");
@@ -216,6 +216,32 @@ public final class GameTest {
         }
     }
 
+    private static void bombard(Game g,int target){
+        Shell shell=new Shell(g.ally,0,1);
+        shell.x=FORTS[target]%W;shell.y=FORTS[target]/W+.1f;shell.dir=0;
+        g.shells.add(shell);g.step(-1,false,-1,false);
+    }
+    @org.junit.Test public void localPair(){
+        Game g=empty(PAIR);
+        for(int i=0;i<65;i++)g.step(-1,false,-1,false);
+        check(g.ally.travel==0&&g.shells.isEmpty(),"真人席位不能由电脑代打");
+        g.item=STAR;g.itemPos=cell(g.ally.x,g.ally.y);g.itemTime=90;
+        g.step(-1,false,-1,false);
+        check(g.power==1&&g.secondPower==2,"2P 独立升级");
+        g.step(0,true,0,true);
+        check(g.shells.size()==2&&g.shells.get(0).assist!=g.shells.get(1).assist,"两人独立发射");
+        check(g.ally.travel>0&&g.player.travel>0,"两人可以同时移动");
+        g.shells.clear();g.ally.shield=0;
+        Shell hit=new Shell(new Tank(SCOUT,11,11,1),0,1);
+        hit.x=g.ally.x;hit.y=g.ally.y;g.shells.add(hit);g.step(-1,false,-1,false);
+        check(g.lives==4&&g.ally.shield>0&&g.secondPower==1,"2P 消耗共享生命，单独复活");
+        bombard(g,2);check(g.forts[2]==4,"总部封锁");
+        for(int i=0;i<3;i++){bombard(g,0);bombard(g,1);}
+        for(int i=0;i<4;i++)bombard(g,2);
+        check(g.state==CLEARED,"2P 也能拆塔攻下总部");
+        for(int i=0;i<125;i++)g.step(-1,false,-1,false);
+        check(g.level==2&&g.lives==5&&g.ally!=null,"共同前往下一关");
+    }
     static void stress() {
         Random r=new Random(321);
         for(int speed=0;speed<3;speed++) for(int m=0;m<MODE_COUNT;m++) {
@@ -225,7 +251,8 @@ public final class GameTest {
                 check(g.enemySpeed(new Tank(kind,1,1,1))<=CAPS[speed],"限速");
             for(int i=0;i<20000;i++) {
                 if(g.ended()) g=new Game(m,speed,r.nextLong());
-                g.step((i/45)%4,r.nextInt(3)==0);
+                g.step((i/45)%4,r.nextInt(3)==0,(i/32)%4,i%2==0);
+                if(m==PAIR)check(g.ally!=null&&inside(Math.round(g.ally.x),Math.round(g.ally.y)),"2P 越界");
                 check(inside(Math.round(g.player.x),Math.round(g.player.y)),"玩家越界");
                 check(g.foes.size()<=5 && g.shells.size()<=30,"对象数量");
                 for(Tank t:g.foes) {
@@ -244,8 +271,8 @@ public final class GameTest {
         legacy.slots[BOSS].twins=false;legacy.slots[BOSS].foes.remove(1);
         legacy.slots[BOSS].foes.add(new Tank(SCOUT,1,0,1));
         Profile migrated=(Profile)new ObjectInputStream(new ByteArrayInputStream(serialize(legacy))).readObject();
-        check(migrated.slots.length==6&&migrated.total==7200&&migrated.slots[BOSS].foes.get(1).kind==TITAN,"旧档迁移");
+        check(migrated.slots.length==MODE_COUNT&&migrated.total==7200&&migrated.slots[BOSS].foes.get(1).kind==TITAN,"旧档迁移");
         reachability(); outcomes(); powerups(); fireSettings(); scores(); stress();
-        System.out.println("OK: 960 maps, objectives, pickups, auto/manual fire, snapshots, scores, 360000 simulation steps");
+        System.out.println("OK: 1120 maps, objectives, pickups, auto/manual fire, snapshots, scores, 420000 simulation steps");
     }
 }

@@ -50,6 +50,8 @@ final class LobbyView extends View {
     private float scale,left,top,pressX,pressY;
     private int pressed=-1;
     private boolean touch,overview,confirmPressed;
+    private int confirmDevice;
+    void cancelPress(int id){if(confirmDevice==id)confirmPressed=false;}
     private String last;
 
     LobbyView(LobbyActivity context,String recent) {
@@ -78,6 +80,7 @@ final class LobbyView extends View {
     }
 
     void returned(String recent) {
+        confirmPressed=false;
         last=recent; pressed=-1; invalidate();
     }
 
@@ -124,10 +127,10 @@ final class LobbyView extends View {
             case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_NUMPAD_ENTER:
                 touch=false;
                 if(event.getAction()==KeyEvent.ACTION_DOWN){
-                    if(event.getRepeatCount()==0)confirmPressed=true;
-                    else if(confirmPressed && (event.isLongPress()||event.getEventTime()-event.getDownTime()>=480))toggle();
+                    if(event.getRepeatCount()==0){confirmPressed=true;confirmDevice=event.getDeviceId();}
+                    else if(confirmPressed && confirmDevice==event.getDeviceId() && (event.isLongPress()||event.getEventTime()-event.getDownTime()>=480))toggle();
                 }
-                if(event.getAction()==KeyEvent.ACTION_UP && confirmPressed){
+                if(event.getAction()==KeyEvent.ACTION_UP && confirmPressed && confirmDevice==event.getDeviceId()){
                     confirmPressed=false;
                     if(!event.isCanceled()){
                         if(event.getEventTime()-event.getDownTime()>=480)toggle();else performClick();
@@ -295,12 +298,12 @@ final class LobbyView extends View {
         } else {
             panel(c,66,652,77,43,0x2a3d60);text(c,"← →",79,673,23,WHITE,true,56);
             text(c,"选择游戏",160,673,22,WHITE,true,105);
-            panel(c,314,652,65,43,GOLD);text(c,"OK",330,673,23,INK,true,35);
+            panel(c,297,652,86,43,GOLD);text(c,"A / OK",306,673,21,INK,true,70);
             text(c,"进入游戏",397,673,22,WHITE,true,113);
             if (shelf.pages()>1) text(c,overview?"↑ ↓  换行":"↑ ↓  翻页",553,673,22,DIM,false,140);
-            text(c,overview?"长按 OK 看封面":"长按 OK 看总览",752,673,22,0x6adbdc,true,201);
+            text(c,overview?"长按 A / OK 看封面":"长按 A / OK 看总览",752,673,22,0x6adbdc,true,201);
         }
-        text(c,overview?"返回键看封面":"返回键退出大厅",1052,673,21,DIM,false,168);
+        text(c,overview?"B / 返回看封面":"B / 返回退出大厅",1052,673,21,DIM,false,168);
         c.restore();
     }
 }

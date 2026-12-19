@@ -2,6 +2,8 @@ package com.bigsinger.tvtank;
 
 import android.app.Activity;
 import com.bigsinger.controls.ThumbInput;
+import com.bigsinger.controls.LocalPlayers;
+import com.bigsinger.controls.JoinPanel;
 import com.bigsinger.controls.ThumbPad;
 import android.graphics.Canvas;
 import android.media.AudioManager;
@@ -35,8 +37,33 @@ final class TankView extends View {
     int page, row, helpReturn;
     boolean touch, saved=true;
     final ThumbPad pad=new ThumbPad();
-    private int held=-1, tap=-1, tapSteps;
-    private boolean trigger, shot;
+    final LocalPlayers players=new LocalPlayers();
+    final JoinPanel joinPanel=new JoinPanel();
+    private static final class Driver {
+        int held=-1,tap=-1,tapSteps,device,fireDevice;
+        boolean trigger,shot;
+        void clear(){held=tap=-1;tapSteps=0;trigger=shot=false;}
+        void press(int direction,int id){device=id;held=tap=direction;tapSteps=5;}
+        int direction(){
+            int d=held>=0?held:tapSteps>0?tap:-1;
+            if(tapSteps>0)tapSteps--;
+            return d;
+        }
+    }
+    private final Driver one=new Driver(),two=new Driver();
+    private boolean pair(){return profile.game()!=null&&profile.game().mode==Game.PAIR;}
+    boolean waiting(){return page==PLAY&&pair()&&!players.ready();}
+    private void join(int id){
+        if(players.join(id)){
+            touch=players.seat(LocalPlayers.TOUCH)>0;
+            clearInput();lastBack=-1000;play(0);invalidate();
+        }
+    }
+    private Driver driver(int id){return pair()&&players.seat(id)==2?two:one;}
+    void disconnected(int id){
+        if(players.lost(id))suspend();
+        else if(!pair()&&(id==one.device||id==one.fireDevice))clearInput();
+    }
     private long lastFrame, residue, lastBack=-1000;
     private float scale, offsetX, offsetY;
 
@@ -65,20 +92,21 @@ final class TankView extends View {
     }
 
     private void clearInput() {
-        pad.input.clear();held=tap=-1;
-        tapSteps=0;
-        shot=trigger=false;
+        pad.input.clear();one.clear();two.clear();
         residue=lastFrame=0;
     }
 
     private void change(int next) {
+        if(next==MENU||next==END)players.clear();
         page=next; row=0;
+        if(page==PLAY&&pair()&&players.ready())touch=players.seat(LocalPlayers.TOUCH)>0;
         clearInput(); invalidate();
     }
 
     private void save() { saved=store.write(profile); }
 
     void suspend() {
+        players.clear();
         if (page==PLAY || page==CONFIRM || page==HELP) change(PAUSE);
         lastBack=-1000;
         save();
@@ -97,6 +125,7 @@ final class TankView extends View {
         helpReturn=page;change(HELP);save();
     }
     void back() {
+        if(waiting()){lastBack=-1000;menu();return;}
         if(page==HELP){help();return;}
         if (page==CONFIRM) { change(PAUSE); return; }
         if (backHint()) { exit(); return; }
@@ -191,38 +220,46 @@ final class TankView extends View {
             case KeyEvent.KEYCODE_SPACE: break;
             default: return false;
         }
-        if (first && touch) { touch=false; clearInput(); invalidate(); }
+        int id=event.getDeviceId();
+        if(waiting()){
+            if(first&&d<0)join(id);
+            return true;
+        }
+        if(page==PLAY&&pair()&&players.seat(id)==0)return true;
+        Driver owner=driver(id);
+        if(first&&touch&&!(page==PLAY&&pair())){touch=false;clearInput();invalidate();}
         if(page==HELP&&d>=0)return true;
         if (page!=PLAY) {
             if (first) { if (d<0) select(); else navigate(d); }
         } else if (d<0) {
-            if (first) trigger=shot=true;
-            if (!down) trigger=false;
-        } else if (first) {
-            held=tap=d; tapSteps=5;
-        } else if (!down && held==d) held=-1;
+            if(first){owner.fireDevice=id;owner.trigger=owner.shot=true;}
+            if(!down&&owner.fireDevice==id)owner.trigger=false;
+        } else if(first)owner.press(d,id);
+        else if(!down&&owner.held==d&&owner.device==id)owner.held=-1;
         return true;
     }
 
     private void steer(int key) {
-        if (key==ThumbInput.IDLE) { held=tap=-1; tapSteps=0; }
+        Driver owner=driver(LocalPlayers.TOUCH);
+        if(key==ThumbInput.IDLE){owner.held=owner.tap=-1;owner.tapSteps=0;}
         else if (key>=0 && key<ThumbInput.OK) {
             // 方向盘从左开始，战车朝向从上开始。
-            held=tap=(key+3)%4;
-            tapSteps=5;
+            owner.press((key+3)%4,LocalPlayers.TOUCH);
         }
     }
 
     String state() {
         Game g=profile.game();
-        return "page="+page+" row="+row+" touch="+touch+" held="+held+" firing="+trigger+
+        return "page="+page+" row="+row+" touch="+touch+" held="+one.held+" firing="+one.trigger+
+                " selected="+profile.selected+" joined="+players.count()+" p2held="+two.held+" p2fire="+two.trigger+
+                (pair()?" x2="+g.ally.x+" y2="+g.ally.y+" lives="+g.lives+" power2="+g.secondPower:"")+
                 (g==null?"":" mode="+g.mode+" t="+g.time+" level="+g.level+" enemies="+g.foes.size()+
                 " x="+g.player.x+" y="+g.player.y+" score="+g.score+" saved="+saved);
     }
 
     @Override public boolean performClick() {
         super.performClick();
-        if (page==PLAY) shot=true;
+        if(page==PLAY)driver(LocalPlayers.TOUCH).shot=true;
         else select();
         return true;
     }
@@ -231,7 +268,16 @@ final class TankView extends View {
         if (scale==0) return true;
         int action=event.getActionMasked(), idx=event.getActionIndex(), id=event.getPointerId(idx);
         float x=(event.getX(idx)-offsetX)/scale,y=(event.getY(idx)-offsetY)/scale;
-        if (action==MotionEvent.ACTION_CANCEL) { clearInput(); return true; }
+        if(waiting()){
+            if(action==MotionEvent.ACTION_DOWN)join(LocalPlayers.TOUCH);
+            return true;
+        }
+        if(page==PLAY&&pair()&&players.seat(LocalPlayers.TOUCH)==0){
+            if(action==MotionEvent.ACTION_DOWN){change(PAUSE);save();}
+            return true;
+        }
+        Driver owner=driver(LocalPlayers.TOUCH);
+        if(action==MotionEvent.ACTION_CANCEL){pad.input.clear();owner.clear();return true;}
         if (action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN) {
             if (action==MotionEvent.ACTION_POINTER_DOWN && (page!=PLAY || !pad.input.active())) return true;
             if (!touch) { touch=true; clearInput(); invalidate(); }
@@ -250,7 +296,7 @@ final class TankView extends View {
                 else {
                     int k=pad.input.press(id,x,y);
                     if(k==ThumbInput.OUTSIDE && hudX>=257)k=pad.input.pressOk(id);
-                    if(k==ThumbInput.OK)trigger=shot=true;
+                    if(k==ThumbInput.OK){owner.fireDevice=LocalPlayers.TOUCH;owner.trigger=owner.shot=true;}
                     else steer(k);
                 }
             } else if (page==HELP) {
@@ -270,8 +316,8 @@ final class TankView extends View {
             }
         } else if (action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP) {
             int released=pad.input.release(id);
-            if(released==ThumbInput.IDLE)held=-1;
-            if(released==ThumbInput.OK)trigger=false;
+            if(released==ThumbInput.IDLE)owner.held=-1;
+            if(released==ThumbInput.OK)owner.trigger=false;
         }
         return true;
     }
@@ -283,11 +329,9 @@ final class TankView extends View {
         Game game=profile.game();
         while (residue>=STEP_NS) {
             residue-=STEP_NS;
-            int direction=held>=0 ? held : tapSteps>0 ? tap : -1;
-            if (tapSteps>0) tapSteps--;
             int oldLevel=game.level;
-            profile.step(direction,trigger || shot);
-            shot=false;
+            profile.step(one.direction(),one.trigger||one.shot,two.direction(),two.trigger||two.shot);
+            one.shot=two.shot=false;
             if (game.sound>0) { play(game.sound); game.sound=0; }
             if (game.ended()) { change(END); save(); break; }
             if (oldLevel!=game.level) save();
@@ -295,7 +339,7 @@ final class TankView extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        if (page==PLAY) frame();
+        if (page==PLAY&&!waiting()) frame();
         scale=Math.min(getWidth()/1280f,getHeight()/720f);
         offsetX=(getWidth()-1280*scale)/2; offsetY=(getHeight()-720*scale)/2;
         canvas.drawColor(0xff0c1829);
@@ -303,8 +347,9 @@ final class TankView extends View {
         canvas.translate(offsetX,offsetY);
         canvas.scale(scale,scale);
         pad.input.layout(offsetX/scale);
-        screen.draw(canvas,this);
+        if(waiting())joinPanel.draw(canvas,players,"金色战车","蓝色战车");
+        else screen.draw(canvas,this);
         canvas.restore();
-        if (page==PLAY) postInvalidateOnAnimation();
+        if (page==PLAY&&!waiting()) postInvalidateOnAnimation();
     }
 }
