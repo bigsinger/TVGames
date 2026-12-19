@@ -1,0 +1,10 @@
+{
+  "order": 100,
+  "namespace": "com.bigsinger.tvboard",
+  "activity": "com.bigsinger.tvboard.MainActivity",
+  "title": "棋局雅集",
+  "subtitle": "连四、翻子与五子对弈",
+  "minSdk": 19,
+  "prefix": "tvboard",
+  "arcade": true
+}
