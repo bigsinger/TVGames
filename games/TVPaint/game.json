@@ -1,0 +1,10 @@
+{
+  "order": 150,
+  "namespace": "com.bigsinger.tvpaint",
+  "activity": "com.bigsinger.tvpaint.MainActivity",
+  "title": "彩墨迷宫",
+  "subtitle": "滑到尽头，染亮每个角落",
+  "minSdk": 19,
+  "prefix": "tvpaint",
+  "arcade": true
+}
