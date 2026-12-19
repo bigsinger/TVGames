@@ -1,0 +1,10 @@
+{
+  "order": 70,
+  "namespace": "com.bigsinger.tvsokoban",
+  "activity": "com.bigsinger.tvsokoban.MainActivity",
+  "title": "推箱子",
+  "subtitle": "小熊搬运，破解仓库机关",
+  "minSdk": 19,
+  "prefix": "tvsokoban",
+  "arcade": true
+}
