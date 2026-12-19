@@ -2,7 +2,7 @@ apply plugin: 'com.android.library'
 android {
     namespace 'com.bigsinger.arcade'
     compileSdk 35
-    defaultConfig { minSdk 19 }
+    defaultConfig { minSdk 17 }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8

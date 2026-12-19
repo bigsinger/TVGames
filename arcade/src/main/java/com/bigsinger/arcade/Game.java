@@ -25,6 +25,10 @@ public abstract class Game implements Serializable {
     public final void start(int m,int s){mode=m;seed=s==0?517:s;init();}
     public abstract void init();
     public abstract void key(int k);
+    public void hold(int k){key(k);}
+    public void resetInput(){}
+    public boolean pauseOnOk(){return false;}
+    public int backWindow(){return 460;}
     public void step(){}
     public void touch(float x,float y,boolean first){if(first)key(A);}
     public abstract void paint(P p);

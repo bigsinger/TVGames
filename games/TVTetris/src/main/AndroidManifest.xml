@@ -15,7 +15,7 @@
         android:appCategory="game"
         android:isGame="true"
         tools:targetApi="s">
-        <activity android:name="com.bigsinger.tvtetris.MainActivity"
+        <activity android:name="com.bigsinger.tvtetris.StudioActivity"
             android:exported="true" tools:replace="android:exported">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

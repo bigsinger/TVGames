@@ -51,6 +51,7 @@ public final class Illustrate extends P {
             String root="games/"+id+"/",res=root+"src/main/res/drawable-nodpi/";
             Illustrate i=new Illustrate();
             i.render(540,360,game,root+"cover.png");
+            if(id.equals("TVTetris")||id.equals("TVMinesweeper"))continue;
             i.render(320,180,game,res+"banner.png");
             i.render(192,192,game,res+"icon.png");
         }

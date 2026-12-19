@@ -8,6 +8,7 @@ import android.view.WindowManager;
 public abstract class PlayActivity extends Activity {
     private Deck deck;
     public abstract Game create();
+    public boolean launchOther(int mode){return false;}
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

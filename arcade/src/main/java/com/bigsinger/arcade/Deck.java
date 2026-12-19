@@ -48,6 +48,7 @@ final class Deck extends View {
         if(id>=0&&!muted)audio.play(sounds[id],.65f,.65f,1,0,1);
     }
     private void change(int state){
+        game.resetInput();
         game.held=primary=secondary=-1;last=residual=0;
         focus=state==MENU?game.mode:0;
         page=state;entered=SystemClock.uptimeMillis();
@@ -98,7 +99,7 @@ final class Deck extends View {
         long now=SystemClock.uptimeMillis();
         if(page==MENU||page==OVER)host.finish();
         else if(page==RESET)change(PAUSE);
-        else if(lastBack!=0&&now-lastBack<460){
+        else if(lastBack!=0&&now-lastBack<game.backWindow()){
             if(save())host.finish();
         }else if(page==PLAY){change(PAUSE);save();}
         else change(PLAY);
@@ -109,6 +110,7 @@ final class Deck extends View {
         if(k==5){back();return;}
         lastBack=0;
         if(page==PLAY){
+            if(k==A&&game.pauseOnOk()){change(PAUSE);save();return;}
             if(k<A){game.held=k;heldFor=0;}
             game.key(k);check();return;
         }
@@ -118,7 +120,7 @@ final class Deck extends View {
             play(0);invalidate();return;
         }
         play(0);
-        if(page==MENU)open(focus,false);
+        if(page==MENU){if(!host.launchOther(focus))open(focus,false);}
         else if(page==RESET){
             if(focus==0)change(PAUSE);
             else fresh();
@@ -187,7 +189,7 @@ final class Deck extends View {
         last=n;
         while(page==PLAY&&residual>=16666667){
             residual-=16666667;
-            if(game.repeat&&game.held>=0&&++heldFor>=18&&(heldFor-18)%7==0)game.key(game.held);
+            if(game.repeat&&game.held>=0&&++heldFor>=18&&(heldFor-18)%7==0)game.hold(game.held);
             game.tick();check();
         }
         if(page==PLAY)postInvalidateOnAnimation();
