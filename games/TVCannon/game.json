@@ -1,0 +1,10 @@
+{
+  "order": 140,
+  "namespace": "com.bigsinger.tvcannon",
+  "activity": "com.bigsinger.tvcannon.MainActivity",
+  "title": "山岭炮战",
+  "subtitle": "测量风向，击破对岸炮台",
+  "minSdk": 19,
+  "prefix": "tvcannon",
+  "arcade": true
+}
