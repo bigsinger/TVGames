@@ -1,0 +1,10 @@
+{
+  "order": 60,
+  "namespace": "com.bigsinger.tvmarble",
+  "activity": "com.bigsinger.tvmarble.MainActivity",
+  "title": "星轨弹珠",
+  "subtitle": "瞄准彩珠，触发回退连锁",
+  "minSdk": 19,
+  "prefix": "tvmarble",
+  "arcade": true
+}
