@@ -1,7 +1,8 @@
 package com.bigsinger.tvtank;
 
 import android.app.Activity;
-import android.content.res.Configuration;
+import com.bigsinger.controls.ThumbInput;
+import com.bigsinger.controls.ThumbPad;
 import android.graphics.Canvas;
 import android.media.AudioManager;
 import android.media.SoundPool;
@@ -33,7 +34,8 @@ final class TankView extends View {
     final Profile profile;
     int page, row, helpReturn;
     boolean touch, saved=true;
-    private int direction=-1, held=-1, tap=-1, tapSteps, stickId=-1, fireId=-1;
+    final ThumbPad pad=new ThumbPad();
+    private int held=-1, tap=-1, tapSteps;
     private boolean trigger, shot;
     private long lastFrame, residue, lastBack=-1000;
     private float scale, offsetX, offsetY;
@@ -46,8 +48,7 @@ final class TankView extends View {
         profile=store.read();
         page=profile.game()==null?MENU:profile.game().ended()?END:PAUSE;
         screen=new Screen(getResources());
-        touch=(getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK)!=Configuration.UI_MODE_TYPE_TELEVISION
-                && getResources().getConfiguration().touchscreen!=Configuration.TOUCHSCREEN_NOTOUCH;
+        touch=ThumbPad.useTouch(getResources().getConfiguration());
         sounds=new SoundPool(6,AudioManager.STREAM_MUSIC,0);
         int[] ids={R.raw.tank_select,R.raw.tank_shoot,R.raw.tank_impact,R.raw.tank_explode,R.raw.tank_pickup,R.raw.tank_clear,R.raw.tank_defeat};
         for (int i=0;i<clips.length;i++) clips[i]=sounds.load(activity,ids[i],1);
@@ -64,7 +65,7 @@ final class TankView extends View {
     }
 
     private void clearInput() {
-        direction=held=tap=stickId=fireId=-1;
+        pad.input.clear();held=tap=-1;
         tapSteps=0;
         shot=trigger=false;
         residue=lastFrame=0;
@@ -203,10 +204,20 @@ final class TankView extends View {
         return true;
     }
 
-    private int stick(float x,float y) {
-        float dx=x-105,dy=y-518;
-        if (dx*dx+dy*dy<13*13) return -1;
-        return Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0);
+    private void steer(int key) {
+        if (key==ThumbInput.IDLE) { held=tap=-1; tapSteps=0; }
+        else if (key>=0 && key<ThumbInput.OK) {
+            // 方向盘从左开始，战车朝向从上开始。
+            held=tap=(key+3)%4;
+            tapSteps=5;
+        }
+    }
+
+    String state() {
+        Game g=profile.game();
+        return "page="+page+" row="+row+" touch="+touch+" held="+held+" firing="+trigger+
+                (g==null?"":" mode="+g.mode+" t="+g.time+" level="+g.level+" enemies="+g.foes.size()+
+                " x="+g.player.x+" y="+g.player.y+" score="+g.score+" saved="+saved);
     }
 
     @Override public boolean performClick() {
@@ -218,11 +229,12 @@ final class TankView extends View {
 
     @Override public boolean onTouchEvent(MotionEvent event) {
         if (scale==0) return true;
-        if (!touch) { touch=true; clearInput(); invalidate(); }
         int action=event.getActionMasked(), idx=event.getActionIndex(), id=event.getPointerId(idx);
         float x=(event.getX(idx)-offsetX)/scale,y=(event.getY(idx)-offsetY)/scale;
         if (action==MotionEvent.ACTION_CANCEL) { clearInput(); return true; }
         if (action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN) {
+            if (action==MotionEvent.ACTION_POINTER_DOWN && (page!=PLAY || !pad.input.active())) return true;
+            if (!touch) { touch=true; clearInput(); invalidate(); }
             lastBack=-1000;
             if (page==MENU) {
                 int choice=(int)((y-Screen.FIRST)/Screen.STRIDE);
@@ -233,11 +245,13 @@ final class TankView extends View {
                     else if (x>625) performClick();
                 }
             } else if (page==PLAY) {
-                if(x<210&&y<100){if(x<105)help();else{change(PAUSE);save();}}
-                else if (x<210 && y>398 && y<620) {
-                    stickId=id; held=tap=stick(x,y); tapSteps=5;
-                } else if ((x>235||y>=620)&&fireId<0) {
-                    fireId=id; trigger=shot=true;
+                float hudX=x+offsetX/scale;
+                if(hudX<210&&y>=0&&y<100){if(hudX<105)help();else{change(PAUSE);save();}}
+                else {
+                    int k=pad.input.press(id,x,y);
+                    if(k==ThumbInput.OUTSIDE && hudX>=257)k=pad.input.pressOk(id);
+                    if(k==ThumbInput.OK)trigger=shot=true;
+                    else steer(k);
                 }
             } else if (page==HELP) {
                 help();
@@ -249,15 +263,15 @@ final class TankView extends View {
                     else performClick();
                 }
             }
-        } else if (action==MotionEvent.ACTION_MOVE && stickId>=0) {
-            int i=event.findPointerIndex(stickId);
-            if (i>=0) {
-                held=stick((event.getX(i)-offsetX)/scale,(event.getY(i)-offsetY)/scale);
-                tapSteps=0;
+        } else if (action==MotionEvent.ACTION_MOVE && pad.input.steering()) {
+            for(int i=0;i<event.getPointerCount();i++){
+                steer(pad.input.move(event.getPointerId(i),(event.getX(i)-offsetX)/scale,
+                        (event.getY(i)-offsetY)/scale));
             }
         } else if (action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP) {
-            if (id==stickId) { stickId=held=-1; }
-            if (id==fireId) { fireId=-1; trigger=false; }
+            int released=pad.input.release(id);
+            if(released==ThumbInput.IDLE)held=-1;
+            if(released==ThumbInput.OK)trigger=false;
         }
         return true;
     }
@@ -269,7 +283,7 @@ final class TankView extends View {
         Game game=profile.game();
         while (residue>=STEP_NS) {
             residue-=STEP_NS;
-            direction=held>=0 ? held : tapSteps>0 ? tap : -1;
+            int direction=held>=0 ? held : tapSteps>0 ? tap : -1;
             if (tapSteps>0) tapSteps--;
             int oldLevel=game.level;
             profile.step(direction,trigger || shot);
@@ -288,7 +302,8 @@ final class TankView extends View {
         canvas.save();
         canvas.translate(offsetX,offsetY);
         canvas.scale(scale,scale);
-        screen.draw(canvas,this,direction,trigger);
+        pad.input.layout(offsetX/scale);
+        screen.draw(canvas,this);
         canvas.restore();
         if (page==PLAY) postInvalidateOnAnimation();
     }

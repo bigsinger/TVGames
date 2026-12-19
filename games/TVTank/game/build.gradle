@@ -1,1 +1,2 @@
 apply from: rootProject.file('gradle/library.gradle')
+dependencies { implementation project(':controls') }

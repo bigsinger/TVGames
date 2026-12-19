@@ -34,7 +34,7 @@ public abstract class PlayActivity extends Activity {
             default:return super.dispatchKeyEvent(event);
         }
         if(event.getAction()==KeyEvent.ACTION_UP)deck.up(k);
-        else if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0)deck.down(k);
+        else if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0)deck.hardware(k);
         return true;
     }
     @Override public void onBackPressed(){deck.down(5);}

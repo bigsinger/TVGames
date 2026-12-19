@@ -108,8 +108,10 @@ final class Game implements Serializable {
                     notice("联手击破两座红塔，再攻总部");
                 } else spawn(8,SCOUT);
                 spawn(1,SCOUT); spawn(15,FAST);
+                // 把额外的侦察车布在友军进攻的一翼，分担玩家与队友的两路火力。
+                if (mode==TEAM) spawn(objective==0?5:11,SCOUT);
             }
-            spawnWait=210;
+            spawnWait=mode==TEAM?165:210;
         }
         if (mode!=DUEL) {
             item=STAR; itemPos=9*W+5;
@@ -162,17 +164,21 @@ final class Game implements Serializable {
         foes.add(t); spawned++;
     }
 
+    private static final int[] GATES={1,8,15}, TEAM_GATES={1,5,11,15};
     private void reinforce() {
         if (mode==BOSS || mode==DUEL || (mode==GUARD && spawned>=quota)) return;
-        int limit=mode==RUSH ? 5 : Math.min(5,3+level/3);
+        int limit=mode==RUSH ? 5 : Math.min(5,(mode==TEAM?4:3)+level/3);
         if (foes.size()>=limit || --spawnWait>0) return;
-        int offset=choose(3);
-        for (int i=0;i<3;i++) {
-            int x=1+7*((i+offset)%3);
+        int[] gates=mode==TEAM?TEAM_GATES:GATES; // 协同模式中央是总部
+        int offset=choose(gates.length);
+        for (int i=0;i<gates.length;i++) {
+            int x=gates[(i+offset)%gates.length];
             if (!free(null,x,0) || Math.abs(player.x-x)+player.y<2) continue;
+            if (ally!=null && Math.abs(ally.x-x)+ally.y<2) continue;
             int kind=(spawned%5==4) ? HEAVY : choose(3)==0 ? FAST : SCOUT;
             spawn(x,kind);
             spawnWait=Math.max(105,205-8*Math.min(level,13))+(1-speed)*20;
+            if (mode==TEAM) spawnWait=Math.max(90,spawnWait*4/5);
             return;
         }
     }

@@ -57,7 +57,7 @@ def generateCatalog = tasks.register('generateCatalog') {
 android.sourceSets.main.assets.srcDir(generated)
 tasks.named('preBuild').configure { dependsOn generateCatalog }
 tasks.matching { it.name == 'assembleRelease' }.configureEach {
-    dependsOn 'testReleaseUnitTest', ':arcade:testReleaseUnitTest'
+    dependsOn 'testReleaseUnitTest', ':arcade:testReleaseUnitTest', ':controls:testReleaseUnitTest'
     dependsOn library.keySet().collect { ":${it}:game:testReleaseUnitTest" }
     // 仅约束本次选中产品的执行顺序，单发合集不会引入独立版签名任务。
     mustRunAfter library.keySet().collect { ":${it}:verifyReleaseApk" }

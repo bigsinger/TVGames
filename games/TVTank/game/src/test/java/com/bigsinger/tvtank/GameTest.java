@@ -157,7 +157,9 @@ public final class GameTest {
             loaded.selected=(mode+1)%MODE_COUNT;
             loaded.open(false);
             loaded.step(0,false);
-            check(!loaded.automatic() && loaded.game().shells.isEmpty(),"跨模式与重启保留手动设置");
+            check(!loaded.automatic() && loaded.game().player.cooldown==0,"跨模式与重启保留手动设置");
+            for (Shell s:loaded.game().shells)
+                check(!s.friendly || s.assist,"手动模式未按开火时只有队友能发射友军炮弹");
             loaded.step(0,true);
             check(loaded.game().player.cooldown>0,"关闭自动后仍能手动开火");
             loaded.toggleFire();
@@ -186,6 +188,31 @@ public final class GameTest {
             }
             restored.update();p.update();
             check(Arrays.equals(serialize(p),serialize(restored)),"快照前后模拟结果 "+m);
+        }
+    }
+
+    @org.junit.Test public void cooperativeReinforcements() {
+        for (int seed=1;seed<=40;seed++) {
+            Game g=new Game(TEAM,1,seed);
+            check(g.foes.size()==4 && g.ally!=null,"协同开局四敌");
+            for (Tank foe:g.foes) check(g.free(foe,foe.x,foe.y),"出生不重叠");
+            g.spawnWait=1;
+            g.step(-1,false);
+            check(g.spawned==4 && g.spawnWait==1,"首关上限");
+            g.foes.clear();
+            g.step(-1,false);
+            check(g.spawned==5 && g.foes.size()==1 && g.spawnWait==157,"补员间隔");
+            check(g.foes.get(0).x!=8,"总部不可出车");
+            g.state=CLEARED; g.level=2; g.transition=1;
+            g.step(-1,false);
+            g.spawnWait=1; g.step(-1,false);
+            check(g.foes.size()==5,"第三关增至五敌");
+            g.spawnWait=1; g.level=1000; g.step(-1,false);
+            check(g.foes.size()==5,"高关仍限五辆");
+        }
+        for (int mode:new int[]{GUARD,FLAGS,RUSH}) {
+            Game g=new Game(mode,1,8);
+            check(g.foes.size()==3 && g.spawnWait==210,"其他模式出生不变");
         }
     }
 

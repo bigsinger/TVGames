@@ -46,8 +46,15 @@ public final class Play extends Game {
             drag=false;x=clip(x+DX[k]*22,28,772);y=clip(y+DY[k]*22,50,605);
         }
     }
+    public void resetInput(){drag=false;}
+    public void releaseTouch(){drag=false;}
     public void touch(float u,float v,boolean first){
         targetX=clip(u,28,772);targetY=clip(v-48,50,605);drag=true;
+        if(first)followFinger();
+    }
+    private void followFinger(){
+        float r=max(1,dist(x,y,targetX,targetY)/8);
+        x+=(targetX-x)/r;y+=(targetY-y)/r;
     }
     void spawn(){
         boss=mode==2||wave>=(mode==0?4:6);
@@ -102,10 +109,7 @@ public final class Play extends Game {
         if(energy<480)energy++;
         if(shield>0)shield--;
         if(held>=0){x+=DX[held]*5.4f;y+=DY[held]*5.4f;}
-        else if(drag){
-            float r=max(1,dist(x,y,targetX,targetY)/8);
-            x+=(targetX-x)/r;y+=(targetY-y)/r;
-        }
+        else if(drag)followFinger();
         x=clip(x,28,772);y=clip(y,50,605);
         if(enemies.isEmpty()&&--delay<=0){spawn();delay=32;}
         if(t%10==1){

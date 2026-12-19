@@ -3,7 +3,8 @@ package com.bigsinger.tvtetris;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
-import android.content.res.Configuration;
+import com.bigsinger.controls.ThumbPad;
+import com.bigsinger.controls.ThumbInput;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -77,9 +78,9 @@ final class TetrisView extends View {
     private boolean restoredGame;
     private boolean frameLoopActive;
     private boolean touchMode;
-    private final RectF[] buttons = {new RectF(), new RectF(), new RectF(),
-            new RectF(), new RectF(), new RectF(), new RectF()};
-    private static final String[] BUTTON_LABELS = {"左移", "旋转", "右移", "软降", "直落"};
+    private final ThumbPad pad = new ThumbPad();
+    private final RectF extraButton = new RectF();
+    private float thumbUnit, thumbTop;
     private static final int[] TOUCH_KEYS = {KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN};
     private int pressed = -1;
@@ -129,9 +130,7 @@ final class TetrisView extends View {
     TetrisView(Context context, GameStorage storage) {
         super(context);
         this.storage = storage;
-        Configuration config = getResources().getConfiguration();
-        touchMode = (config.uiMode & Configuration.UI_MODE_TYPE_MASK) != Configuration.UI_MODE_TYPE_TELEVISION
-                && config.touchscreen != Configuration.TOUCHSCREEN_NOTOUCH;
+        touchMode = ThumbPad.useTouch(getResources().getConfiguration());
         soundEffects = new GameSoundManager(context.getApplicationContext());
         setFocusable(true);
         setFocusableInTouchMode(true);
@@ -173,6 +172,10 @@ final class TetrisView extends View {
                 Shader.TileMode.CLAMP);
         blockShaderCache.clear();
         calculateLayout(width, height);
+        thumbUnit = Math.min(width / 1280f, height / 720f);
+        thumbTop = height * .75f - ThumbInput.Y * thumbUnit;
+        extraButton.set(Math.max(rightPanel.left + 6, width - 410 * thumbUnit), height * .75f - 47 * thumbUnit,
+                width - 225 * thumbUnit, height * .75f + 47 * thumbUnit);
     }
 
     boolean handleRemoteKey(int keyCode, int repeatCount) {
@@ -766,42 +769,26 @@ final class TetrisView extends View {
             drawPreviewCard(canvas, scratchRect, index == 0 ? "NEXT" : "AFTER", next[index], index == 0);
         }
 
-        if (touchMode) drawTouchControls(canvas, leftPanel.left + padding, leftPanel.right - padding, leftPanel.centerY() + 12f * uiScale);
+        if (touchMode) drawTouchControls(canvas);
         drawStatusCard(canvas, left, right);
     }
 
-    private void drawTouchControls(Canvas canvas, float left, float right, float top) {
-        float gap = 9f * uiScale;
-        float bottom = rightPanel.bottom - 18f * uiScale;
-        float width = (right - left - gap * 2) / 3;
-        float height = (bottom - 55f * uiScale - top - gap * 2) / 2;
+    private void drawTouchControls(Canvas canvas) {
         boolean playing = engine.isRunning();
         String action = playing ? "暂停" : (engine.isGameOver() || !engine.hasStarted() ? "开始" : "继续");
-        for (int i = 0; i < (playing ? 6 : 7); i++) {
-            RectF rect = buttons[i];
-            float x = left + i % 3 * (width + gap);
-            float y = top + i / 3 * (height + gap);
-            rect.set(x, y, i == 6 ? right : x + width, i == 6 ? bottom : y + height);
-            boolean enabled = playing || i >= 5;
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(pressed == i ? 0xff397294 : i == 5 ? 0xff155478 : 0xff182539);
-            canvas.drawRoundRect(rect, gap, gap, paint);
-            setTextStyle(19f * uiScale, enabled ? Color.WHITE : 0xff8393ab, Paint.Align.CENTER, true);
-            String label = i < 5 ? BUTTON_LABELS[i] : i == 5 ? action
-                    : engine.hasStarted() && !engine.isGameOver() ? "保存并退出" : "退出游戏";
-            canvas.drawText(label, rect.centerX(), rect.centerY()
-                    - (textPaint.ascent() + textPaint.descent()) / 2, textPaint);
-        }
-    }
-
-    private int buttonAt(MotionEvent e) {
-        float x = e.getX(), y = e.getY();
-        boolean playing = engine.isRunning();
-        if (!playing && boardRect.contains(x, y)) return 5;
-        for (int i = playing ? 0 : 5; i < (playing ? 6 : 7); i++) {
-            if (buttons[i].contains(x, y)) return i;
-        }
-        return -1;
+        canvas.save();
+        canvas.translate(0, thumbTop);
+        canvas.scale(thumbUnit, thumbUnit);
+        pad.input.layout((getWidth() / thumbUnit - 1280) / 2);
+        canvas.translate((getWidth() / thumbUnit - 1280) / 2, 0);
+        pad.draw(canvas, 0x72daff, action);
+        canvas.restore();
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xff155478);
+        canvas.drawRoundRect(extraButton, 15 * thumbUnit, 15 * thumbUnit, paint);
+        setTextStyle(23 * thumbUnit, Color.WHITE, Paint.Align.CENTER, true);
+        canvas.drawText(playing ? "直落" : "退出游戏", extraButton.centerX(),
+                extraButton.centerY() - (textPaint.ascent() + textPaint.descent()) / 2, textPaint);
     }
 
     private static boolean canRepeat(int button) {
@@ -809,53 +796,68 @@ final class TetrisView extends View {
     }
 
     private void cancelTouch() {
+        pad.input.clear();
         handler.removeCallbacks(repeatTouch);
         pressed = -1;
         invalidate();
     }
 
-    @Override public boolean onTouchEvent(MotionEvent event) {
-        switch (event.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                cancelTouch();
-                touchMode = true;
-                lastDownTapAt = 0;
-                if (event.getX() <= leftPanel.right && event.getY() <= leftPanel.top + 60f * uiScale) {
-                    showHelp();
-                    return true;
-                }
-                pressed = buttonAt(event);
-                if (canRepeat(pressed)) {
-                    handleKey(TOUCH_KEYS[pressed], 1);
-                    handler.postDelayed(repeatTouch, 280);
-                }
-                break;
-            case MotionEvent.ACTION_MOVE:
-                if (pressed != buttonAt(event)) cancelTouch();
-                break;
-            case MotionEvent.ACTION_UP:
-                if (pressed >= 0 && pressed == buttonAt(event) && !canRepeat(pressed)) performClick();
-                cancelTouch();
-                break;
-            case MotionEvent.ACTION_CANCEL:
-            case MotionEvent.ACTION_POINTER_DOWN:
-                cancelTouch();
-                break;
+    private void steer(int k) {
+        if (k == ThumbInput.CONSUMED || k == ThumbInput.OUTSIDE) return;
+        handler.removeCallbacks(repeatTouch);
+        pressed = k;
+        if (pressed >= 0 && engine.isRunning()) {
+            handleKey(TOUCH_KEYS[pressed], 0);
+            if (canRepeat(pressed)) handler.postDelayed(repeatTouch, 280);
         }
+        invalidate();
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent event) {
+        int a = event.getActionMasked();
+        if (a == MotionEvent.ACTION_CANCEL) { cancelTouch(); return true; }
+        if (thumbUnit <= 0) return true;
+        float offset = (getWidth() / thumbUnit - 1280) / 2;
+        pad.input.layout(offset);
+        if (a == MotionEvent.ACTION_MOVE) {
+            for (int n = 0; n < event.getPointerCount(); n++) {
+                steer(pad.input.move(event.getPointerId(n), event.getX(n) / thumbUnit - offset,
+                        (event.getY(n) - thumbTop) / thumbUnit));
+            }
+            return true;
+        }
+        int i = event.getActionIndex(), id = event.getPointerId(i);
+        if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP) {
+            if (pad.input.release(id) == ThumbInput.IDLE) steer(ThumbInput.IDLE);
+            return true;
+        }
+        if (a != MotionEvent.ACTION_DOWN && a != MotionEvent.ACTION_POINTER_DOWN) return true;
+        if (a == MotionEvent.ACTION_POINTER_DOWN && !pad.input.active()) return true;
+        touchMode = true;
+        float x = event.getX(i), y = event.getY(i);
+        if (x <= leftPanel.right && y <= leftPanel.top + 60f * uiScale) {
+            cancelTouch();
+            showHelp();
+        } else if (extraButton.contains(x, y)) {
+            cancelTouch();
+            if (engine.isRunning()) drop(SystemClock.uptimeMillis(), true, 0);
+            else {
+                saveBeforeExit();
+                ((Activity) getContext()).finish();
+            }
+        } else {
+            int key = pad.input.press(id, x / thumbUnit - offset, (y - thumbTop) / thumbUnit);
+            if (key == ThumbInput.OK || (!engine.isRunning() && boardRect.contains(x, y))) performClick();
+            else steer(key);
+        }
+        invalidate();
         return true;
     }
 
     @Override public boolean performClick() {
         super.performClick();
-        switch (pressed) {
-            case 1: handleKey(KeyEvent.KEYCODE_DPAD_UP, 0); break;
-            case 4: if (engine.isRunning()) drop(SystemClock.uptimeMillis(), true, 0); break;
-            case 5: toggleGameState(); break;
-            case 6:
-                saveBeforeExit();
-                ((Activity) getContext()).finish();
-                break;
-        }
+        cancelTouch();
+        toggleGameState();
         return true;
     }
 
@@ -906,7 +908,7 @@ final class TetrisView extends View {
         pauseAndSave();
         new android.app.AlertDialog.Builder(getContext())
                 .setTitle("俄罗斯方块 · 原版")
-                .setMessage("填满横行即可消除。左右移动，上键旋转，按下加速，快速连按两次下键直落。\n\n按 OK 开始、暂停或继续。手机点左下方的按键控制。")
+                .setMessage("填满横行即可消除。左右移动，上键旋转，按下加速，快速连按两次下键直落。\n\n按 OK 开始、暂停或继续。手机左手控制方向，右手点 OK 或直落。")
                 .setPositiveButton("知道了", null).show();
     }
 

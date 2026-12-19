@@ -8,4 +8,7 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
 }
-dependencies { testImplementation 'junit:junit:4.13.2' }
+dependencies {
+    api project(':controls')
+    testImplementation 'junit:junit:4.13.2'
+}

@@ -1,6 +1,7 @@
 package com.bigsinger.tvtank;
 
 import android.content.res.Resources;
+import com.bigsinger.controls.ThumbInput;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -88,7 +89,7 @@ final class Screen {
         label(s,x,y,size,color,DIGITS,Paint.Align.CENTER,max);
     }
 
-    void draw(Canvas canvas,TankView v,int direction,boolean trigger) {
+    void draw(Canvas canvas,TankView v) {
         c=canvas;
         art(scene,0,0,1280,720);
         if (v.page==MENU) menu(v);
@@ -96,15 +97,21 @@ final class Screen {
             c.drawColor(0xdd071225);
             Game g=v.profile.game();
             c.save();
-            c.translate(735,360);c.scale(1.045f,1.045f);c.translate(-640,-360);
+            float center=v.touch?ThumbInput.CENTER:735;
+            float zoom=v.touch?Math.min(1.045f,v.pad.input.fieldWidth()/(W*CELL+20)):1.045f;
+            c.translate(center,360);c.scale(zoom,zoom);c.translate(-640,-360);
             battle(g);c.restore();
-            left(v,direction);
+            c.save();
+            if(v.touch)c.translate(v.pad.input.left()-132,0);
+            left(v);c.restore();
+            if(v.touch)v.pad.draw(c,GOLD,v.profile.automatic()?"自动 · 补射":"开火");
             if(v.page==HELP)guide(g);
             else if (v.page!=PLAY) popup(v);
             else if (g.state==CLEARED) {
+                c.save();c.translate(center-735,0);
                 panel(545,293,380,122,NAVY,GOLD);
                 mid("关卡胜利",735,333,36,GOLD);
-                mid("奖励  +500",735,379,24,TEXT);
+                mid("奖励  +500",735,379,24,TEXT);c.restore();
             }
         }
         c=null;
@@ -326,10 +333,10 @@ final class Screen {
         }
     }
 
-    private void left(TankView v,int direction) {
+    private void left(TankView v) {
         Profile p=v.profile;
         Game g=p.game();
-        panel(13,15,196,690,NAVY,0x425875);
+        panel(13,15,196,v.touch?385:690,NAVY,0x425875);
         cut(27,28,70,54,9,0x294766);mid("?",62,55,30,CYAN);
         cut(107,28,88,54,9,0x294766);mid("Ⅱ",151,55,24,TEXT);
         mid(MODE[g.mode],111,119,24,TEXT);
@@ -359,16 +366,7 @@ final class Screen {
         mid(note,111,301,20,MUTED);number(detail,111,337,25,TEXT,162);
         icon(23,28,362,29);bold("×"+g.lives,62,378,19,TEXT);
         icon(29,111,365,24);bold("Lv."+g.power,140,378,19,GOLD);
-        if(v.touch){
-            for(int d=0;d<4;d++){
-                int x=105+DX[d]*59,y=518+DY[d]*62;
-                cut(x-29,y-29,58,58,6,d==direction?GOLD:0x3c5573);
-                arrow(x,y,d,d==direction?INK:TEXT,5);
-            }
-            mid("移动",105,518,18,MUTED);
-            cut(24,626,174,60,8,GOLD);
-            mid(p.automatic()?"自动  ·  补射":"开火",111,655,22,INK);
-        }else{
+        if(!v.touch){
             mid("得分排行",111,432,22,CYAN);
             for(int i=0;i<5;i++){
                 int y=477+i*43; Profile.Record r=p.top[i];
@@ -385,7 +383,7 @@ final class Screen {
         mid(MODE[g.mode]+"   /   玩法帮助",640,197,33,GOLD);
         mid(DESC[g.mode],640,267,27,TEXT);
         mid("方向键移动，默认自动开火，按 OK 补射或长按连发",640,331,23,TEXT);
-        mid("手机左下控制方向，按开火键或按住战场也能射击",640,383,23,TEXT);
+        mid("手机左手按住方向盘滑动换向，右手按 OK 或按住战场开火",640,383,23,TEXT);
         mid("按返回键暂停，可切换自动开火、速度和音效",640,435,23,MUTED);
         cut(383,487,514,60,6,GOLD);
         mid("OK  /  返回键  /  轻触关闭",640,517,22,INK);

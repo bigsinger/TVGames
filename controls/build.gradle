@@ -1,0 +1,11 @@
+apply plugin: 'com.android.library'
+android {
+    namespace 'com.bigsinger.controls'
+    compileSdk 35
+    defaultConfig { minSdk 17 }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+dependencies { testImplementation 'junit:junit:4.13.2' }

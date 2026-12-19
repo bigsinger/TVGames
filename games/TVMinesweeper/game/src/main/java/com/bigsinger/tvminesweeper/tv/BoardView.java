@@ -1,6 +1,8 @@
 package com.bigsinger.tvminesweeper.tv;
 
 import android.content.Context;
+import com.bigsinger.controls.ThumbPad;
+import com.bigsinger.controls.ThumbInput;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -78,6 +80,17 @@ public final class BoardView extends View {
     private float gameRight;
     private float gameBottom;
     private final RectF menuBounds = new RectF();
+    private final ThumbPad pad = new ThumbPad();
+    private boolean touchMode;
+    private int cellPointer = -1;
+    private final Runnable repeatDirection = new Runnable() {
+        @Override public void run() {
+            if (!paused && pad.input.direction() >= 0) {
+                moveCursor(pad.input.direction());
+                postDelayed(this, 116);
+            }
+        }
+    };
     private float touchX;
     private float touchY;
     private LinearGradient backdrop;
@@ -85,6 +98,8 @@ public final class BoardView extends View {
 
     /** Touch is optional; every action is also available through the remote. */
     public interface Callback {
+        void move(int rowDelta, int columnDelta);
+        void confirm();
         void onCellTap(int row, int col);
         void onMenuTap();
         void onHelpTap();
@@ -95,6 +110,7 @@ public final class BoardView extends View {
     public BoardView(Context context, Callback callback) {
         super(context);
         this.callback = callback;
+        touchMode = ThumbPad.useTouch(getResources().getConfiguration());
         setFocusable(true);
         setFocusableInTouchMode(true);
         setSoundEffectsEnabled(false);
@@ -112,6 +128,7 @@ public final class BoardView extends View {
         this.col = col;
         this.elapsed = elapsed;
         this.status = status;
+        if (paused && !this.paused) cancelTouch();
         this.paused = paused;
         this.soundEnabled = soundEnabled;
         if (engine == null) { invalidate(); return; }
@@ -164,11 +181,16 @@ public final class BoardView extends View {
         offsetY = (h - DESIGN_HEIGHT * scale) / 2f;
         // Keep only two physical pixels outside the panels at both 720p and 1080p.
         edge = OUTER_MARGIN_PX / Math.max(0.1f, scale);
+        pad.input.layout(offsetX / scale / 1.5f);
+        layoutPanels();
+    }
+
+    private void layoutPanels() {
         rankRight = edge + RANK_WIDTH;
-        infoLeft = rankRight + PANEL_GAP;
+        infoLeft = touchMode ? 72 : rankRight + PANEL_GAP;
         infoRight = infoLeft + INFO_WIDTH;
-        gameLeft = infoRight + PANEL_GAP;
-        gameRight = DESIGN_WIDTH - edge;
+        gameLeft = touchMode ? 390 : infoRight + PANEL_GAP;
+        gameRight = DESIGN_WIDTH - (touchMode ? 328 : edge);
         gameBottom = DESIGN_HEIGHT - edge - FOOTER_HEIGHT;
         menuBounds.set(infoLeft + 18, 505, infoRight - 18, 567);
     }
@@ -182,13 +204,27 @@ public final class BoardView extends View {
         paint.setShader(backdrop);
         canvas.drawRect(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT, paint);
         paint.setShader(null);
-        drawRank(canvas);
+        if (touchMode) {
+            canvas.save();
+            canvas.translate(DESIGN_WIDTH - RANK_WIDTH - 2 * edge, 0);
+            canvas.clipRect(0, 0, rankRight, 450);
+            drawRank(canvas);
+            canvas.restore();
+        } else drawRank(canvas);
         if (engine == null) {
             text(canvas, getContext().getString(R.string.mines_loading), 1120, 530, 30, ACCENT, true, true);
         } else {
             drawHeader(canvas);
             drawBoard(canvas);
             drawFooter(canvas);
+            if (touchMode) {
+                int safe = engine.getRows() * engine.getCols() - engine.getMineCount();
+                text(canvas, "安全格 " + engine.getOpenedCount() + " / " + safe, 1760, 509, 28, INK, true, true);
+                canvas.save();
+                canvas.scale(1.5f, 1.5f);
+                pad.draw(canvas, ACCENT, paused ? "继续" : "插旗 / 翻开");
+                canvas.restore();
+            }
             if (paused) {
                 drawPause(canvas);
             }
@@ -206,6 +242,10 @@ public final class BoardView extends View {
         line(canvas, left, 116, rankRight - 22, 116, LINE, 1);
         line(canvas, left, 116, left + 72, 116, ACCENT, 3);
         if (ranks.isEmpty()) {
+            if (touchMode) {
+                text(canvas, getContext().getString(R.string.mines_rank_empty), center, 272, 29, INK, true, true);
+                return;
+            }
             mine(canvas, center, 414, 38, ACCENT);
             text(canvas, getContext().getString(R.string.mines_rank_empty), center, 504, 30, INK, true, true);
             text(canvas, getContext().getString(R.string.mines_rank_empty_sub), center, 553, 38, ACCENT, true, true);
@@ -242,7 +282,7 @@ public final class BoardView extends View {
         float left = infoLeft + 22;
         float width = INFO_WIDTH - 44;
         box(canvas, infoLeft, edge, infoRight, DESIGN_HEIGHT - edge, 16, PANEL, LINE);
-        fitText(canvas, getContext().getString(R.string.mines_brand), left, 56, width, 33, INK, true);
+        fitText(canvas, touchMode ? "?   玩法" : getContext().getString(R.string.mines_brand), left, 56, width, 33, INK, true);
         line(canvas, left, 91, infoRight - 22, 91, LINE, 1);
         text(canvas, getContext().getString(R.string.mines_mines_left), center, 143, 25, DIM, false, true);
         text(canvas, String.format(Locale.US, "%03d", engine.getMineCount() - engine.getFlagCount()),
@@ -258,6 +298,7 @@ public final class BoardView extends View {
         box(canvas, menuBounds.left, menuBounds.top, menuBounds.right, menuBounds.bottom,
                 10, 0xff173b3b, 0xff358c81);
         text(canvas, getContext().getString(R.string.mines_menu_key), center, 546, 29, ACCENT, true, true);
+        if (touchMode) return;
         int safeCells = engine.getRows() * engine.getCols() - engine.getMineCount();
         text(canvas, getContext().getString(R.string.mines_safe_cells), center, 626, 25, DIM, false, true);
         text(canvas, engine.getOpenedCount() + " / " + safeCells, center, 674, 35, INK, true, true);
@@ -431,18 +472,66 @@ public final class BoardView extends View {
         }
     }
 
-    @Override public boolean onTouchEvent(MotionEvent event) {
-        if (event.getAction() == MotionEvent.ACTION_DOWN) {
-            touchX = event.getX();
-            touchY = event.getY();
-            return true;
+    public void cancelTouch() {
+        removeCallbacks(repeatDirection);
+        pad.input.clear();
+        cellPointer = -1;
+        invalidate();
+    }
+
+    public void useRemote() {
+        if (!touchMode) return;
+        cancelTouch();
+        touchMode = false;
+        layoutPanels();
+    }
+
+    private void moveCursor(int k) {
+        callback.move(k == 1 ? -1 : k == 3 ? 1 : 0, k == 0 ? -1 : k == 2 ? 1 : 0);
+    }
+
+    private void steer(int k) {
+        if (k == ThumbInput.CONSUMED || k == ThumbInput.OUTSIDE) return;
+        removeCallbacks(repeatDirection);
+        if (!paused && k >= 0) {
+            moveCursor(k);
+            postDelayed(repeatDirection, 310);
         }
-        if (event.getAction() == MotionEvent.ACTION_UP) {
-            if (Math.abs(event.getX() - touchX) < 30 && Math.abs(event.getY() - touchY) < 30) {
-                performClick();
+        invalidate();
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent event) {
+        int a = event.getActionMasked();
+        if (a == MotionEvent.ACTION_CANCEL) { cancelTouch(); return true; }
+        if (engine == null || scale <= 0) return true;
+        if (a == MotionEvent.ACTION_MOVE) {
+            for (int n = 0; n < event.getPointerCount(); n++) {
+                steer(pad.input.move(event.getPointerId(n), (event.getX(n)-offsetX)/scale/1.5f,
+                        (event.getY(n)-offsetY)/scale/1.5f));
             }
             return true;
         }
+        int i = event.getActionIndex(), id = event.getPointerId(i);
+        if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP) {
+            if (pad.input.release(id) == ThumbInput.IDLE) removeCallbacks(repeatDirection);
+            if (id == cellPointer) {
+                cellPointer = -1;
+                if (Math.abs(event.getX(i)-touchX)<30 && Math.abs(event.getY(i)-touchY)<30) performClick();
+            }
+            invalidate();
+            return true;
+        }
+        if (a != MotionEvent.ACTION_DOWN && a != MotionEvent.ACTION_POINTER_DOWN) return true;
+        if (a == MotionEvent.ACTION_POINTER_DOWN && !pad.input.active()) return true;
+        if (!touchMode) { touchMode = true; layoutPanels(); }
+        int key = pad.input.press(id, (event.getX(i)-offsetX)/scale/1.5f, (event.getY(i)-offsetY)/scale/1.5f);
+        if (key == ThumbInput.OK) callback.confirm();
+        else if (key == ThumbInput.OUTSIDE && !pad.input.active()) {
+            cellPointer = id;
+            touchX = event.getX(i);
+            touchY = event.getY(i);
+        } else steer(key);
+        invalidate();
         return true;
     }
 
@@ -451,7 +540,7 @@ public final class BoardView extends View {
         if (engine == null || scale <= 0) { return true; }
         float x = (touchX - offsetX) / scale;
         float y = (touchY - offsetY) / scale;
-        if (x >= infoLeft && x <= infoRight && y >= 770 && y <= 908) {
+        if (x >= infoLeft && x <= infoRight && (touchMode ? y <= 100 : y >= 770 && y <= 908)) {
             callback.onHelpTap();
         } else if (menuBounds.contains(x, y) || (x >= infoLeft && x <= infoRight && y >= 374 && y <= 567)) {
             callback.onMenuTap();

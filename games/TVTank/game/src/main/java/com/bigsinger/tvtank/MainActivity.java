@@ -39,6 +39,11 @@ public final class MainActivity extends Activity {
 
     @Override public void onBackPressed() { game.back(); }
 
+    @Override public void dump(String prefix,java.io.FileDescriptor fd,java.io.PrintWriter out,String[] args) {
+        super.dump(prefix,fd,out,args);
+        if(game!=null)out.println(prefix+"TVTank "+game.state());
+    }
+
     @Override protected void onPause() {
         game.suspend();
         super.onPause();

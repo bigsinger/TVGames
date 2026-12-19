@@ -15,7 +15,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = 'TVGames'
-include ':hub', ':arcade'
+include ':hub', ':arcade', ':controls'
 
 // 一个独立安装入口和一个共享游戏库。新增目录自动进入构建图。
 def games = [:]

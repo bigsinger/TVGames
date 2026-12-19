@@ -6,6 +6,19 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlayTest {
+    @Test public void touchAndShieldAreIndependent(){
+        Play p=new Play();p.start(0,1);
+        float x=p.x;
+        p.touch(700,p.y+48,true);
+        assertTrue(p.x>x);
+        p.key(Game.A);p.tick();
+        assertTrue(p.shield>0&&p.x>x+8);
+        p.releaseTouch();x=p.x;
+        for(int i=0;i<10;i++)p.tick();
+        assertEquals(x,p.x,0);
+        p.touch(20,130,true);p.resetInput();
+        assertFalse(p.drag);
+    }
     @Test public void resumeAndReplay() throws Exception {
         for(int m=0;m<new Play().modes.length;m++){
             Play p=new Play();p.start(m,19);

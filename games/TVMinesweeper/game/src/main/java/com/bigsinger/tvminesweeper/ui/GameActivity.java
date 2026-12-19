@@ -113,6 +113,7 @@ public final class GameActivity extends Activity implements BoardView.Callback, 
 
     @Override protected void onPause() {
         resumed = false;
+        board.cancelTouch();
         clicks.cancel();
         stopClock();
         if (engine != null && engine.getState() == GameEngine.State.PLAYING) {
@@ -142,6 +143,10 @@ public final class GameActivity extends Activity implements BoardView.Callback, 
 
     /** 所有遥控器按键从这里交给同一个分发器，弹层也复用该分发器。 */
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        int key = event.getKeyCode();
+        if (board != null && event.getAction() == KeyEvent.ACTION_DOWN &&
+                ((key >= KeyEvent.KEYCODE_DPAD_UP && key <= KeyEvent.KEYCODE_DPAD_CENTER)
+                || key == KeyEvent.KEYCODE_ENTER || key == KeyEvent.KEYCODE_BUTTON_A)) board.useRemote();
         return keys != null && keys.dispatch(event) || super.dispatchKeyEvent(event);
     }
 
@@ -159,6 +164,7 @@ public final class GameActivity extends Activity implements BoardView.Callback, 
         if (hasFocus) {
             hideSystemUi();
         } else if (modal == null) {
+            if (board != null) board.cancelTouch();
             clicks.cancel();
             if (engine != null && engine.getState() == GameEngine.State.PLAYING) {
                 stopClock();
@@ -515,6 +521,7 @@ public final class GameActivity extends Activity implements BoardView.Callback, 
 
     private void showModal(String title, String subtitle, String[] options, String hint,
             int initial, final Selection selection) {
+        board.cancelTouch();
         clicks.cancel();
         stopClock();
         closeModal(false);
