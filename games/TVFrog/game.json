@@ -1,0 +1,10 @@
+{
+  "order": 310,
+  "namespace": "com.bigsinger.tvfrog",
+  "activity": "com.bigsinger.tvfrog.MainActivity",
+  "title": "青蛙过河",
+  "subtitle": "穿过车流，跳上漂动的木筏",
+  "minSdk": 19,
+  "prefix": "tvfrog",
+  "arcade": true
+}
