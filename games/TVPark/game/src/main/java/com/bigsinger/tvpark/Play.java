@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public int instrument(){return WOOD;}
     private static final long serialVersionUID=1;
     public Play(){
         super("停车场解堵","城市调度",O,
@@ -109,7 +110,8 @@ public final class Play extends Game {
     public void cover(P p){
         p.grad(0x384253,0x161e32);
         for(int i=-1;i<=1;i++){
-            p.push(360+172*i,235+109*i,1.75f,i==0?0:90);p.at(-82,-5,1);vehicle(p,i==0?F:i>0?Y:B,2);p.pop();
+            p.push(360+172*i,235+68*i,1.75f,i==0?0:90);
+            p.at(-82,-5,1);vehicle(p,i==0?F:i>0?Y:B,2);p.pop();p.pop();
         }
     }
 }

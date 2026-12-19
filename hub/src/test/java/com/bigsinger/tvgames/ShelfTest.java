@@ -4,6 +4,17 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class ShelfTest {
+    @Test public void gridIncludesPartialRowsAndMoreThanOneScreen() {
+        for(int size=1;size<90;size++)for(int i=0;i<size;i++){
+            Shelf shelf=new Shelf(size,i);
+            shelf.gridRow(-1);
+            assertTrue(shelf.selected>=0&&shelf.selected<size);
+            assertEquals(i%5,shelf.selected%5);
+            assertTrue(shelf.gridFirst()<=shelf.selected&&shelf.selected<shelf.gridFirst()+35);
+            shelf.gridRow(1);
+            assertEquals(i,shelf.selected);
+        }
+    }
     @Test public void circularNavigationVisitsEveryGameOnce() {
         for (int count : new int[]{1, 2, 3, 4, 7, 36}) {
             Shelf shelf = new Shelf(count, 0);

@@ -33,4 +33,18 @@ public class PlayTest {
         for(int i=0;i<3;i++){g.spawn();assertTrue(g.boss);g.destroy(0);}
         assertEquals(1,g.result);
     }
+    @Test public void interceptThreeFlagships(){
+        Play g=new Play();g.start(2,7);
+        for(int t=0;t<10000&&g.result==0;t++){
+            if(t%6==0&&!g.enemies.isEmpty()){
+                Play.Unit e=g.enemies.get(0);
+                float expected=400+263*Game.sinf((e.age+38)*.014f);
+                g.held=-1;
+                if(g.energy>=480&&e.age>90)g.key(Game.A);
+                else if(Math.abs(expected-g.x)>10)g.key(expected<g.x?Game.L:Game.R);
+            }
+            g.tick();
+        }
+        assertEquals("killed "+g.kills+" hp "+g.hp,1,g.result);
+    }
 }

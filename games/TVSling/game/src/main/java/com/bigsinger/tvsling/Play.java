@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public int instrument(){return STEEL;}
     private static final long serialVersionUID=1;
     public Play(){
         super("弹弓拆堡","风石山谷",O,

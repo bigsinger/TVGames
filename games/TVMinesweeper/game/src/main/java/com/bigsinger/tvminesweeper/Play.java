@@ -8,6 +8,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public int instrument(){return STEEL;}
     private static final long serialVersionUID=1;
     public Play(){
         super("扫雷","极地勘探",M,

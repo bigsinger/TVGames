@@ -24,6 +24,8 @@ public abstract class Game implements Serializable {
     }
     public final void start(int m,int s){mode=m;seed=s==0?517:s;init();}
     public abstract void init();
+    public static final int CHIP=0,WOOD=1,GLASS=2,WATER=3,STEEL=4,PLUCK=5;
+    public int instrument(){return CHIP;}
     public abstract void key(int k);
     public void hold(int k){key(k);}
     public void resetInput(){}

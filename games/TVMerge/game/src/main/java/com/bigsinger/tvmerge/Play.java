@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public int instrument(){return GLASS;}
     private static final long serialVersionUID=1;
     public Play(){
         super("数字合并","数字星图",Y,

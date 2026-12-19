@@ -49,7 +49,7 @@ final class LobbyView extends View {
     private final RectF bounds=new RectF();
     private float scale,left,top,pressX,pressY;
     private int pressed=-1;
-    private boolean touch;
+    private boolean touch,overview,confirmPressed;
     private String last;
 
     LobbyView(LobbyActivity context,String recent) {
@@ -83,8 +83,8 @@ final class LobbyView extends View {
 
     private void updateSelection() {
         Entry game=games.get(shelf.selected);
-        setContentDescription("电视游戏厅，第 "+(shelf.selected+1)+" 款，共 "+games.size()+" 款。"
-                +game.title+"。"+game.subtitle+"。左右选择，确认进入。");
+        setContentDescription((overview?"游戏总览":"电视游戏厅")+"，第 "+(shelf.selected+1)+" 款，共 "+games.size()+" 款。"
+                +game.title+"。"+game.subtitle+"。方向选择，确认进入，长按确认切换总览。");
         invalidate();
     }
 
@@ -99,8 +99,16 @@ final class LobbyView extends View {
     }
 
     private void choose(int step,boolean changePage) {
-        if (changePage) shelf.page(step); else shelf.move(step);
+        if (changePage && overview) shelf.gridRow(step);
+        else if (changePage) shelf.page(step);
+        else shelf.move(step);
         playSoundEffect(step<0 ? SoundEffectConstants.NAVIGATION_LEFT:SoundEffectConstants.NAVIGATION_RIGHT);
+        updateSelection();
+    }
+
+    private void toggle(){
+        overview=!overview; pressed=-1;confirmPressed=false;
+        playSoundEffect(SoundEffectConstants.CLICK);
         updateSelection();
     }
 
@@ -114,15 +122,32 @@ final class LobbyView extends View {
             case KeyEvent.KEYCODE_DPAD_DOWN: step=1; page=true; break;
             case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_NUMPAD_ENTER:
-                step=0; break;
+                touch=false;
+                if(event.getAction()==KeyEvent.ACTION_DOWN){
+                    if(event.getRepeatCount()==0)confirmPressed=true;
+                    else if(confirmPressed && (event.isLongPress()||event.getEventTime()-event.getDownTime()>=480))toggle();
+                }
+                if(event.getAction()==KeyEvent.ACTION_UP && confirmPressed){
+                    confirmPressed=false;
+                    if(!event.isCanceled()){
+                        if(event.getEventTime()-event.getDownTime()>=480)toggle();else performClick();
+                    }
+                }
+                return true;
+            case KeyEvent.KEYCODE_MENU:
+                if(event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0)toggle();
+                return true;
+            case KeyEvent.KEYCODE_BACK:
             case KeyEvent.KEYCODE_ESCAPE: case KeyEvent.KEYCODE_BUTTON_B:
-                if(event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0) host.finish();
+                if(event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0) {
+                    if(overview)toggle();else host.finish();
+                }
                 return true;
             default: return false;
         }
         if(event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0) {
             touch=false;
-            if(step==0) performClick(); else choose(step,page);
+            choose(step,page);
         }
         return true;
     }
@@ -139,6 +164,12 @@ final class LobbyView extends View {
     }
 
     private int hit(float x,float y) {
+        if(x>951&&x<1250&&y>18&&y<103)return -2;
+        if(overview){
+            if(x<60||x>=1220||y<113||y>=596)return -1;
+            int pos=shelf.gridFirst()+((int)y-113)/69*Shelf.COLUMNS+((int)x-60)/232;
+            return pos<games.size()?pos:-1;
+        }
         if (y<TOP || y>TOP+HEIGHT) return -1;
         for (int i=0;i<shelf.visible();i++) if (x>=cardX(i) && x<cardX(i)+CARD) return i+shelf.first();
         return -1;
@@ -155,9 +186,11 @@ final class LobbyView extends View {
                 pressed=-1; pressX=Float.NaN; invalidate(); break;
             case MotionEvent.ACTION_UP:
                 if (Math.abs(x-pressX)>64 && Math.abs(x-pressX)>Math.abs(y-pressY)) {
-                    choose(x<pressX?1:-1,shelf.pages()>1);
+                    if(overview){shelf.move((x<pressX?1:-1)*Shelf.COLUMNS%games.size());updateSelection();}
+                    else choose(x<pressX?1:-1,shelf.pages()>1);
                 } else if (pressed!=-1 && pressed==hit(x,y) && Math.abs(y-pressY)<40) {
-                    shelf.selected=pressed; updateSelection();performClick();
+                    if(pressed==-2)toggle();
+                    else{shelf.selected=pressed; updateSelection();performClick();}
                 }
                 pressed=-1;invalidate();break;
             default: break;
@@ -196,7 +229,7 @@ final class LobbyView extends View {
     private void card(Canvas c,int i) {
         int index=i+shelf.first();
         Entry item=games.get(index);
-        boolean focus=(pressed==-1?shelf.selected:pressed)==index;
+        boolean focus=(pressed<0?shelf.selected:pressed)==index;
         int x=cardX(i),y=TOP-(focus?10:0);
         int accent=focus?GOLD:0x475e91;
         panel(c,x-10,y-10,CARD+20,HEIGHT+28,INK);
@@ -220,6 +253,23 @@ final class LobbyView extends View {
         }
     }
 
+    private void grid(Canvas c) {
+        int start=shelf.gridFirst();
+        panel(c,48,105,1183,503,INK);
+        for(int i=0;i<Shelf.GRID_SIZE&&start+i<games.size();i++){
+            int index=start+i;
+            Entry item=games.get(index);
+            int x=63+i%Shelf.COLUMNS*232,y=116+i/Shelf.COLUMNS*69;
+            boolean focus=index==(pressed<0?shelf.selected:pressed);
+            panel(c,x,y,224,61,focus?GOLD:0x1a2947);
+            panel(c,x+9,y+11,41,39,focus?INK:0x293d62);
+            text(c,(index<9?"0":"")+(index+1),x+16,y+31,22,
+                    focus?GOLD:last.equals(item.id)?0x6adbdc:DIM,true,27);
+            text(c,item.title,x+60,y+30,24,focus?INK:WHITE,focus,153);
+            if(last.equals(item.id))box(c,x+13,y+51,33,4,0x6adbdc);
+        }
+    }
+
     @Override protected void onDraw(Canvas c) {
         c.drawColor(0xff080f26);
         c.save(); c.translate(left,top);c.scale(scale,scale);
@@ -227,10 +277,12 @@ final class LobbyView extends View {
         image(c,logo,50,30,372,64);
         box(c,446,44,2,38,0x566a9d);
         text(c,"电视游戏厅",472,62,27,WHITE,true,220);
-        for(int i=0;i<4;i++) box(c,1054+i%2*14,51+i/2*14,10,10,0x6adbdc);
-        text(c,"共 "+games.size()+" 款游戏",1093,62,23,WHITE,true,147);
-        for(int i=0;i<shelf.visible();i++) card(c,i);
-        if(shelf.pages()>1) {
+        panel(c,962,32,265,57,pressed==-2?0x385076:0x152c4e);
+        for(int i=0;i<4;i++) box(c,983+i%2*14,49+i/2*14,10,10,0x6adbdc);
+        text(c,(overview?"封面":"总览")+"   ·   共 "+games.size()+" 款",1025,61,23,WHITE,true,185);
+        if(overview) grid(c);
+        else for(int i=0;i<shelf.visible();i++) card(c,i);
+        if(!overview&&shelf.pages()>1) {
             String page=(1+shelf.selected/Shelf.SIZE)+" / "+shelf.pages();
             panel(c,577,578,126,41,INK);
             text(c,page,612,598,21,WHITE,true,75);
@@ -238,16 +290,17 @@ final class LobbyView extends View {
         box(c,-Math.round(left/scale),630,1280+2*Math.round(left/scale),90,INK);
         box(c,0,630,1280,3,0x35466f);
         if (touch) {
-            text(c,"轻触封面进入游戏",66,674,23,GOLD,true,245);
-            text(c,shelf.pages()>1?"左右滑动翻页":"左右滑动选择",323,674,22,DIM,false,220);
+            text(c,"轻触游戏进入",66,674,23,GOLD,true,245);
+            text(c,overview?"点右上角切换封面":"左右滑动翻页，点右上角看总览",323,674,22,DIM,false,435);
         } else {
             panel(c,66,652,77,43,0x2a3d60);text(c,"← →",79,673,23,WHITE,true,56);
             text(c,"选择游戏",160,673,22,WHITE,true,105);
             panel(c,314,652,65,43,GOLD);text(c,"OK",330,673,23,INK,true,35);
             text(c,"进入游戏",397,673,22,WHITE,true,113);
-            if (shelf.pages()>1) text(c,"↑ ↓  翻页",553,673,22,DIM,false,140);
+            if (shelf.pages()>1) text(c,overview?"↑ ↓  换行":"↑ ↓  翻页",553,673,22,DIM,false,140);
+            text(c,overview?"长按 OK 看封面":"长按 OK 看总览",752,673,22,0x6adbdc,true,201);
         }
-        text(c,"返回键退出大厅",1052,673,21,DIM,false,168);
+        text(c,overview?"返回键看封面":"返回键退出大厅",1052,673,21,DIM,false,168);
         c.restore();
     }
 }

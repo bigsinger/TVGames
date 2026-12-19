@@ -39,6 +39,7 @@ public final class Illustrate extends P {
         float s=Math.max(w/720f,h/480f);
         at((w-720*s)/2,(h-480*s)/2,s);
         game.cover(this);pop();
+        if(!stack.isEmpty()) throw new IllegalStateException("封面绘制未还原画布 "+path);
         if(w==320){
             rect(0,129,320,51,Game.INK);rect(0,129,320,3,game.color);
             word(game.title,160,154,25,0xfff6e5,300,0);

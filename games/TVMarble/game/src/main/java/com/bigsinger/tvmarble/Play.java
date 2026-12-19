@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public int instrument(){return GLASS;}
     private static final long serialVersionUID=1;
     public Play(){
         super("星轨弹珠","月轮工坊",Y,
@@ -19,7 +20,14 @@ public final class Play extends Game {
     float lead,limit;
     int n,aim,color1,color2,ammo,flight,chain,sign=1,blink;
     float bx,by;
-    public void init(){keys="左右选珠 · 上换侧";confirm="发射";load();}
+    public void init(){repeat=true;keys="左右选珠 · 上换侧";confirm="发射";load();}
+    @Override public void hold(int k){
+        if((k!=L&&k!=R)||flight>0||n<2)return;
+        for(int d=1;d<n;d++){
+            int j=(aim+n+DX[k]*d)%n;
+            if(balls[j]==color1){aim=j;fx(0);return;}
+        }
+    }
     void load(){
         for(int i=0;i<=900;i++){
             float a=2.15f+i*5.2f/900;

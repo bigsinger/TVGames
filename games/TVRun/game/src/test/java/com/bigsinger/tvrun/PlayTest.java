@@ -37,4 +37,26 @@ public class PlayTest {
         Play g=new Play();g.start(1,5);g.key(Game.R);g.tick();g.key(Game.A);
         for(int k=0;k<33;k++)g.tick();assertTrue(g.x>244);
     }
+    @Test public void infiniteSegmentsKeepObstacles(){
+        Play g=new Play();g.start(3,42);
+        for(int n=1;n<=1200;n++){
+            g.level=n;
+            assertTrue(g.base(0)>260&&g.base(5)+75<g.span());
+            assertTrue(g.pace()<=5.2f);
+        }
+    }
+    @Test public void allNineStamps(){
+        Play g=new Play();g.start(1,1);
+        for(int i=0;i<4000&&g.result==0;i++){
+            g.held=Game.R;
+            for(int k=0;k<6;k++){
+                float d=g.base(k)-g.x;
+                if(g.grace>0&&(d>=84&&d<89||k%2==0&&d< -100&&d> -312)){
+                    g.held=-1;g.key(Game.A);
+                }
+            }
+            g.tick();
+        }
+        assertEquals("level="+g.level+" sealed="+g.stamps,1,g.result);
+    }
 }

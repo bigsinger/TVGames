@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public int instrument(){return PLUCK;}
     private static final long serialVersionUID=1;
     public Play(){
         super("风行信使","飞跃山海",M,
@@ -23,7 +24,10 @@ public final class Play extends Game {
         status="体力 "+hp+" / 3";
         detail=mode==1?"印章 "+stamps+" / 3":(run+(int)(x/10))+" 米 · 信件 "+letters;
     }
-    int base(int i){return 315+i*615+level*12;}
+    int base(int i){
+        // 无尽模式中只变化每段的局部偏移，避免高关卡把所有障碍移出终点。
+        return 315+i*615+(mode==3?1+(level-1)%12:level)*12;
+    }
     int hazard(int i){return mode==2&&i%2==0?2:(i+level)%3==1?0:1;}
     boolean gap(float u){
         for(int i=0;i<6;i++)if(hazard(i)==0&&u>base(i)&&u<base(i)+75)return true;
@@ -31,7 +35,7 @@ public final class Play extends Game {
     }
     public void key(int k){
         if(k==A||k==U)buffer=9;
-        if(k==D&&grace>0)slide=34;
+        if(k==D&&grace>0)slide=52;
         if(mode==1&&(k==L||k==R)){vx=4.8f*DX[k];air=16;}
     }
     void hurt(boolean pit){
@@ -133,10 +137,6 @@ public final class Play extends Game {
         }
         for(int i=0;i<6;i++){
             int u=base(i);
-            if(mode!=1&&u-x>38&&u-x<139){
-                p.box(279,69,240,46,INK,20);
-                p.text(hazard(i)==2?"↓  滑铲":"OK   跳跃",399,92,23,Y);
-            }
             if(hazard(i)==1){p.tile(u-19,452,38,44,0xa93541,6);p.rect(u-17,468,34,10,W);}
             if(hazard(i)==2){
                 p.tile(u-37,393,74,60,0x42304f,8);p.text("↓",u,421,41,Y);
@@ -154,6 +154,17 @@ public final class Play extends Game {
         if(inv%8<5)fox(p,x,y,slide>0?.46f:.88f,t);
         p.rect(span()-8,296,9,204,W);p.poly(F,span(),296,span()+94,337,span(),371);
         p.pop();p.box(20,24,760,8,INK,4);p.box(20,24,x/span()*760,8,Y,4);
+        if(mode!=1)for(int i=0;i<6;i++){
+            float ahead=base(i)-x;
+            int kind=hazard(i);
+            if(ahead>(kind==2?49:kind==1?26:0)&&ahead<236){
+                p.box(279,69,240,46,INK,20);
+                boolean ready=ahead<(kind==2?160:kind==1?135:102);
+                String cue=ready?(kind==2?"↓  滑铲":"OK   跳跃"):
+                        kind==2?"前方横杆":kind==1?"前方路障":"前方断桥";
+                p.text(cue,399,92,23,ready?Y:SOFT);
+            }
+        }
     }
     public void cover(P p){
         sky(p,70);p.tile(0,418,428,73,G,12);fox(p,325,363,3.8f,6);

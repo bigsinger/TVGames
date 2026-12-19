@@ -1,31 +1,38 @@
 # TV Games 电视游戏厅
 
-在安卓电视、盒子和横屏手机上离线玩单机游戏。装一个 [TVGames 合集 APK](release/) 就有全部游戏。也可以在同一目录只下载喜欢的独立版。
+在 Android 电视、盒子和横屏手机上离线游玩。只装 [TVGames 合集 APK](release/) 就能玩全部 35 款游戏。也可以按[游戏索引](docs/游戏索引.md)中的代号找到独立版。
 
-![电视游戏厅](docs/images/lobby.jpg)
+![大厅中的飞机大战、打砖块和星轨弹珠](docs/images/lobby.jpg)
 
-左右键选择游戏，OK 进入。对局中保存退出回到大厅，返回键离开大厅。手机直接点封面。
+**左右选择，上下翻页，短按 OK 进入，长按 OK 看总览。** 手机点右上角「总览」可从一屏中选游戏。存档按应用隔离，合集和独立版可以同时安装。详见[使用帮助](docs/使用帮助.md)。
 
-| 游戏 | 玩法 | 独立安装包前缀 |
-| --- | --- | --- |
-| [坦克大战](games/TVTank/使用帮助.md) | 经典守卫、绿洲夺旗、智械对决、闪电突袭、钢铁围城。默认自动开火 | TVTank |
-| [俄罗斯方块](games/TVTetris/使用帮助.md) | 经典消行、落点预览、双击直落、手机触控面板 | TVTetris |
-| [扫雷](games/TVMinesweeper/使用帮助.md) | 五档难度、随机雷数、首步安全、通关积分榜 | TVMinesweeper |
+## 从这里开始
 
-合集和独立版各自保存进度。新版「俄罗斯方块 TV」可与旧「电视俄罗斯方块」并存，旧记录仍在原应用内。详见[使用帮助](docs/使用帮助.md)。
+| 想玩 | 游戏与操作 |
+| --- | --- |
+| 动作与射击 | [飞机大战](games/TVPlane/使用帮助.md) 自动连射、[打砖块](games/TVBrick/使用帮助.md) 五类砖阵、[星轨弹珠](games/TVMarble/使用帮助.md) 长按寻找同色珠 |
+| 益智 | [推箱子](games/TVSokoban/使用帮助.md) 27 张地图、[贪吃蛇](games/TVSnake/使用帮助.md) 五种规则、[数独](games/TVSudoku/使用帮助.md) 24 题 |
+| 剧情与探索 | [魔塔 · 守灯人](games/TVTower/使用帮助.md) 十二层剧情、[风行信使](games/TVRun/使用帮助.md) 四个场景与玩法、[弹弓拆堡](games/TVSling/使用帮助.md) 三种弹药 |
+| 一起玩 | [棋局雅集](games/TVBoard/使用帮助.md) 三类人机与双人棋局、[家庭答题](games/TVQuiz/使用帮助.md) 轮流答题 |
+| 原有游戏 | [坦克大战](games/TVTank/使用帮助.md) 默认自动开火。[俄罗斯方块](games/TVTetris/使用帮助.md)与[扫雷](games/TVMinesweeper/使用帮助.md)各有五种新玩法，保留「原版与记录」 |
+
+![优先游戏的模拟器画面](docs/images/priority.jpg)
+
+[全部游戏与模式](docs/游戏索引.md) · [更多实测画面](docs/images/more-games.jpg) · [验证记录](docs/本轮验证.md)
 
 ## 开发与发布
 
-每款游戏只维护一份 Java 源码。独立 APK 依赖对应游戏库，合集 APK 依赖全部游戏库。发布任意一款会同步打出新版合集。构建过程生成大厅目录和封面，玩家无需安装或下载其他组件。
+每款游戏在 `games/<ID>/game` 维护一份 Java 源码，独立应用与合集共用。每次发布子游戏都会更新合集，运行时不需要二次安装。使用 JDK 17 和 Android SDK 35，从根目录打开工程。发布扫雷独立版需保留外部签名配置。
 
 ```powershell
-# 发布坦克和整个合集
-.\tools\publish.ps1 TVTank
+# 发布飞机大战及合集
+.\tools\publish.ps1 TVPlane
 
-# 发布三个独立版及一份合集
+# 发布所有独立版及一份合集
 .\tools\publish.ps1 all
+
+# 用已编译的 Release 类做输入和存档压力测试
+.\tools\check-arcade.ps1
 ```
 
-从根目录打开 Android Studio 工程。使用 JDK 17 和 Android SDK 35。发布扫雷需要原签名配置。环境准备和版本规则见[接入与发布](docs/接入与发布.md)。
-
-[文档索引](docs/README.md) · [36 项选题](docs/电视游戏候选清单.md) · [设计手册](docs/设计手册.md) · [验证记录](docs/验证记录.md)
+[文档索引](docs/README.md) · [接入与发布](docs/接入与发布.md) · [36 项候选与对应游戏](docs/电视游戏候选清单.md) · [设计手册](docs/设计手册.md)

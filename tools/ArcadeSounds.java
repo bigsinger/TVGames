@@ -26,6 +26,17 @@ public class ArcadeSounds {
         }
     }
     public static void main(String[] args)throws Exception{
+        tone("tap",.053,-.4,.31,518);tone("wood",.11,-1.2,.53,187);
+        tone("stone",.105,-.46,.39,524,334);
+        tone("flick",.099,.9,.065,596);tone("glass",.117,-.19,.04,1028);
+        tone("crystal",.154,.01,0,784,1175);tone("bell",.285,0,0,1047,1319,1568);
+        tone("drop",.068,1.31,.04,360);tone("cast",.23,-1.5,.72,572,349);
+        tone("splash",.43,-.84,1.21,213,161,103);tone("ripple",.13,1,.07,420,622);
+        tone("bloop",.16,1.7,.05,196);
+        tone("pulse",.093,-2.6,.65,667);tone("metal",.103,-1.6,.86,630);
+        tone("boom",.42,-2.15,2.02,118,86);tone("thud",.074,-.6,1.46,172);
+        tone("string",.138,-.05,.12,311);tone("harp",.267,0,0,659,988,1319);
+        tone("pizz",.09,-.14,.03,554);tone("skip",.15,.41,0,349,523);
         tone("click",.072,-.3,0,795);tone("shot",.104,-2.4,.18,1120);
         tone("hit",.09,-1,.85,302);tone("crash",.38,-2.3,2.3,144);
         tone("gem",.25,.1,0,880,1320,1760);tone("pop",.145,.85,0,420);

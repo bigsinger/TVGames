@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public int instrument(){return WOOD;}
     private static final long serialVersionUID=1;
     public Play(){
         super("果园翻牌","露珠花园",G,

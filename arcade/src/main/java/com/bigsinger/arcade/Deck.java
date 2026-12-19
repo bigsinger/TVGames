@@ -38,14 +38,52 @@ final class Deck extends View {
         muted=prefs.getBoolean("mute",false);
         int[] ids={com.bigsinger.arcade.R.raw.arc_click,com.bigsinger.arcade.R.raw.arc_shot,com.bigsinger.arcade.R.raw.arc_hit,com.bigsinger.arcade.R.raw.arc_crash,com.bigsinger.arcade.R.raw.arc_gem,
                 com.bigsinger.arcade.R.raw.arc_pop,com.bigsinger.arcade.R.raw.arc_lost,com.bigsinger.arcade.R.raw.arc_win,com.bigsinger.arcade.R.raw.arc_chord,com.bigsinger.arcade.R.raw.arc_jump};
+        switch(game.instrument()){
+            case WOOD:
+                ids[0]=com.bigsinger.arcade.R.raw.arc_tap;
+                ids[2]=com.bigsinger.arcade.R.raw.arc_wood;
+                ids[5]=com.bigsinger.arcade.R.raw.arc_stone;
+                break;
+            case GLASS:
+                ids[1]=com.bigsinger.arcade.R.raw.arc_flick;
+                ids[2]=com.bigsinger.arcade.R.raw.arc_glass;
+                ids[4]=com.bigsinger.arcade.R.raw.arc_bell;
+                ids[5]=com.bigsinger.arcade.R.raw.arc_crystal;
+                break;
+            case WATER:
+                ids[0]=com.bigsinger.arcade.R.raw.arc_drop;
+                ids[1]=com.bigsinger.arcade.R.raw.arc_cast;
+                ids[3]=com.bigsinger.arcade.R.raw.arc_splash;
+                ids[5]=com.bigsinger.arcade.R.raw.arc_ripple;
+                ids[9]=com.bigsinger.arcade.R.raw.arc_bloop;
+                break;
+            case STEEL:
+                ids[1]=com.bigsinger.arcade.R.raw.arc_pulse;
+                ids[2]=com.bigsinger.arcade.R.raw.arc_metal;
+                ids[3]=com.bigsinger.arcade.R.raw.arc_boom;
+                ids[5]=com.bigsinger.arcade.R.raw.arc_thud;
+                break;
+            case PLUCK:
+                ids[0]=com.bigsinger.arcade.R.raw.arc_tap;
+                ids[1]=com.bigsinger.arcade.R.raw.arc_string;
+                ids[4]=com.bigsinger.arcade.R.raw.arc_harp;
+                ids[5]=com.bigsinger.arcade.R.raw.arc_pizz;
+                ids[9]=com.bigsinger.arcade.R.raw.arc_skip;
+                break;
+        }
         for(int i=0;i<ids.length;i++)sounds[i]=audio.load(host,ids[i],1);
         setFocusableInTouchMode(true);
+        setClickable(true);
+        setSoundEffectsEnabled(false);
         focus=Math.max(0,Math.min(game.modes.length-1,prefs.getInt("mode",0)));
         if(prefs.getBoolean("resume",false))open(focus,true);
     }
     void release(){audio.release();}
     private void play(int id){
-        if(id>=0&&!muted)audio.play(sounds[id],.65f,.65f,1,0,1);
+        if(id<0||muted)return;
+        float gain=id==0?.36f:id==1||id==2?.43f:.65f;
+        float rate=id==5?1f+(game.t%5)*.028f:1f;
+        audio.play(sounds[id],gain,gain,1,0,rate);
     }
     private void change(int state){
         game.resetInput();
@@ -66,7 +104,8 @@ final class Deck extends View {
             }catch(Exception e){
                 blocked=!prefs.edit().putString("backup."+mode+"."+System.currentTimeMillis(),s).commit();
                 s=null;
-                android.widget.Toast.makeText(host,blocked?"进度读取失败，已停止写入":"旧进度异常，已备份",1).show();
+                android.widget.Toast.makeText(host,blocked?"进度读取失败，已停止写入":"旧进度异常，已备份",
+                        android.widget.Toast.LENGTH_LONG).show();
             }
         }
         if(s==null)game.start(mode,(int)System.nanoTime());
@@ -146,6 +185,11 @@ final class Deck extends View {
         for(int k=0;k<4;k++)if(Math.abs(x-X[k])<31&&Math.abs(y-H[k])<31)return k;
         return -1;
     }
+    @Override public boolean performClick(){
+        super.performClick();
+        down(A);
+        return true;
+    }
     @Override public boolean onTouchEvent(MotionEvent e){
         if(zoom<=0)return true;
         int a=e.getActionMasked(),i=e.getActionIndex(),id=e.getPointerId(i);
@@ -161,10 +205,10 @@ final class Deck extends View {
                 int dy=page==MENU?90:68, idx=(int)((y-first())/dy);
                 if(y>=first()&&idx<rows()&&y<first()+(idx+1)*dy-6
                         &&x>=(page==MENU?660:398)&&x<(page==MENU?1220:882)){
-                    focus=idx;down(A);
+                    focus=idx;performClick();
                 }else if(page==MENU&&x<234&&y>600)back();
             }else if(x>=1040&&y>28&&y<118)down(5);
-            else if(x>=1040&&y>564&&y<686&&secondary<0){secondary=id;down(A);}
+            else if(x>=1040&&y>564&&y<686&&secondary<0){secondary=id;performClick();}
             else if(primary<0){
                 int k=pad(x,y);
                 if(k!=-1){primary=id;down(k);}

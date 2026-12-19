@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public int instrument(){return STEEL;}
     private static final long serialVersionUID=1;
     public Play(){
         super("疾速公路","公路车队",O,

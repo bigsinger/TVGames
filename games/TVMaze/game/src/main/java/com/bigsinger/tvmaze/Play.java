@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public int instrument(){return PLUCK;}
     private static final long serialVersionUID=1;
     public Play(){
         super("萤火追逐","夜林巡游",Y,

@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public int instrument(){return WATER;}
     private static final long serialVersionUID=1;
     public Play(){
         super("泡泡海湾","蓝洞探险",B,

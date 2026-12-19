@@ -31,4 +31,27 @@ public class PlayTest {
         for(int i=0;i<500;i++)p.tick();assertEquals(initial,p.lead,0);
         p.mode=2;p.lead=p.limit;p.tick();assertEquals(-1,p.result);
     }
+    @Test public void playFiveStages(){
+        for(int m=0;m<3;m++){
+            Play g=new Play();g.start(m,19);
+            for(int i=0;i<200&&g.result==0;i++){
+                int at=-1,best=-1;
+                for(int j=0;j<g.n;j++)if(g.balls[j]==g.color1){
+                    int weight=j+1<g.n&&g.balls[j+1]==g.color1?2:1;
+                    if(weight>best){best=weight;at=j;}
+                }
+                assertTrue(at>=0);
+                while(g.aim!=at)g.key(Game.R);
+                g.key(Game.A);for(int j=0;j<32;j++)g.tick();
+            }
+            assertEquals("mode "+m+" level "+g.level+" "+g.note,1,g.result);
+        }
+    }
+    @Test public void holdFollowsChamber(){
+        Play g=new Play();g.start(1,7);g.n=6;g.aim=0;g.color1=3;
+        int[] row={1,1,3,1,2,3};System.arraycopy(row,0,g.balls,0,6);
+        g.hold(Game.L);assertEquals(5,g.aim);
+        g.hold(Game.R);assertEquals(2,g.aim);
+        g.hold(Game.U);assertEquals(1,g.sign);
+    }
 }
