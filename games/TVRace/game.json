@@ -1,0 +1,10 @@
+{
+  "order": 290,
+  "namespace": "com.bigsinger.tvrace",
+  "activity": "com.bigsinger.tvrace.MainActivity",
+  "title": "疾速公路",
+  "subtitle": "骑行海岸弯道，穿越霓虹车流",
+  "minSdk": 19,
+  "prefix": "tvrace",
+  "arcade": true
+}
