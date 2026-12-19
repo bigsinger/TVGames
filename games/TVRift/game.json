@@ -1,0 +1,10 @@
+{
+  "order": 370,
+  "namespace": "com.bigsinger.tvrift",
+  "activity": "com.bigsinger.tvrift.MainActivity",
+  "title": "裂隙突击",
+  "subtitle": "自动连射，跃过断桥，击破八座机甲",
+  "minSdk": 19,
+  "prefix": "tvrift",
+  "arcade": true
+}

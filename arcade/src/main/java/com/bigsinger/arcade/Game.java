@@ -39,6 +39,9 @@ public abstract class Game implements Serializable {
     public void hold(int k){key(k);}
     public void resetInput(){}
     public boolean pauseOnOk(){return false;}
+    /** 右手触屏按钮可复用另一键的单次动作，不改变左手按住的方向。 */
+    public int touchKey(){return A;}
+    public String touchLabel(){return confirm;}
     public int backWindow(){return 460;}
     public void step(){}
     public void touch(float x,float y,boolean first){if(first)key(A);}

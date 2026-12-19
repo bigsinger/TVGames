@@ -7,7 +7,8 @@ import static java.lang.Math.*;
 
 public final class Play extends Game {
     @Override public String guide(){return "左右移动，上旋转，下加速，快速双击下直落。\n填满一整行即可消除。给长条保留一条竖井。";}
-    @Override public int instrument(){return GLASS;}
+    @Override public int touchKey(){return U;}
+    @Override public String touchLabel(){return "旋转";}
     private static final long serialVersionUID=1;
     public Play(){
         super("俄罗斯方块","暮光之城",V,
@@ -87,7 +88,7 @@ public final class Play extends Game {
         if(k!=D)resetInput();
         if(k==U){
             for(int dx:new int[]{0,-1,1,-2,2})if(fits(x+dx,y,rotation+1)){
-                x+=dx;rotation=(rotation+1)%4;fx(0);break;
+                x+=dx;rotation=(rotation+1)%4;fx(1);break;
             }
         }else if(k==D){
             if(t-downAt<=25)hard();
@@ -101,7 +102,7 @@ public final class Play extends Game {
         else if(a>210&&a<590)key(U);
     }
     int comet,dropX,dropY;
-    public String visibleState(){return "placed="+placed;}
+    public String visibleState(){return "placed="+placed+" rotation="+rotation+" col="+x+" row="+y;}
     void hard(){int dest=ghost();comet=min(12,dest-y);dropX=x;dropY=dest;score+=2*(dest-y);y=dest;lock();}
     void drop(boolean manual){
         cool=interval();
@@ -122,7 +123,7 @@ public final class Play extends Game {
         if(cleared>0){
             combo++;comboTime=80;
             score+=new int[]{0,100,300,500,800}[cleared]*(1+lines/10)+(combo-1)*50;
-            lines+=cleared;fx(cleared==4?8:4);
+            lines+=cleared;fx(cleared==1?4:cleared==2?5:cleared==3?9:8);
         }else{combo=0;fx(2);}
         if(mode==4){
             if(ore()>0){msg("再试一次   ·   对准缺口");score=(level-1)*500;puzzle();return;}

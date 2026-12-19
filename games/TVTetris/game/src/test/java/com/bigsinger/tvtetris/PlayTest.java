@@ -6,6 +6,28 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlayTest {
+    @Test public void touchTurnsOnceWithoutTakingOverHorizontalMovement() throws Exception {
+        for(int mode=0;mode<5;mode++){
+            Play g=new Play();g.start(mode,11);
+            g=(Play)Game.read(g.snapshot(),Play.class);
+            assertTrue(g.pauseOnOk());assertEquals("旋转",g.touchLabel());
+            g.held=Game.R;
+            g.key(g.touchKey());
+            assertEquals(1,g.rotation);assertEquals(1,g.sound);
+            g.hold(g.held);assertEquals(4,g.x);assertEquals(1,g.rotation);
+        }
+    }
+    @Test public void landingDoesNotPlayOverClear(){
+        Play p=new Play();p.start(0,13);
+        p.hard();assertEquals(2,p.sound);
+        int[] cues={2,4,5,9,8};
+        for(int n=1;n<=4;n++){
+            Play g=new Play();g.start(0,n);g.type=0;g.rotation=1;
+            int column=g.x+g.shape(0,1)[0][0];
+            for(int i=20-n;i<20;i++)for(int j=0;j<10;j++)if(j!=column)g.board[10*i+j]=1;
+            g.hard();assertEquals(n,g.lines);assertEquals(cues[n],g.sound);
+        }
+    }
     @Test public void resumeAndReplay() throws Exception {
         for(int m=0;m<5;m++){
             Play p=new Play();p.start(m,19);

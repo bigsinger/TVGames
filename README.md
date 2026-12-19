@@ -1,6 +1,6 @@
 # TV Games 电视游戏厅
 
-在 Android 电视、盒子和横屏手机上离线游玩。只装 [TVGames 合集 APK](release/) 就能玩全部 28 款游戏。也可以按[游戏索引](docs/游戏索引.md)中的代号找到独立版。
+在 Android 电视、盒子和横屏手机上离线游玩。只装 [TVGames 合集 APK](release/) 就能玩全部 29 款游戏。也可以按[游戏索引](docs/游戏索引.md)中的代号找到独立版。
 
 ![大厅中的坦克大战、俄罗斯方块和扫雷](docs/images/lobby49.jpg)
 
@@ -12,7 +12,7 @@
 
 | 想玩 | 游戏与操作 |
 | --- | --- |
-| 动作与射击 | [飞机大战](games/TVPlane/使用帮助.md) 自动连射、[打砖块](games/TVBrick/使用帮助.md) 五类砖阵、[星轨弹珠](games/TVMarble/使用帮助.md) 长按寻找同色珠 |
+| 动作与射击 | [裂隙突击](games/TVRift/使用帮助.md) 自动跑射、八区机甲战，[飞机大战](games/TVPlane/使用帮助.md) 自动连射、[打砖块](games/TVBrick/使用帮助.md) 五类砖阵、[星轨弹珠](games/TVMarble/使用帮助.md) 长按寻找同色珠 |
 | 休闲 | [倒瓶子](games/TVBottle/使用帮助.md) 分色装瓶、[2048](games/TVMerge/使用帮助.md) 三档目标、[连连看](games/TVLink/使用帮助.md) 两折配对、[消消乐](games/TVGem/使用帮助.md) 交换连锁 |
 | 益智 | [推箱子](games/TVSokoban/使用帮助.md) 36 张新地图、[贪吃蛇](games/TVSnake/使用帮助.md) 五种规则、[数独](games/TVSudoku/使用帮助.md) 24 题 |
 | 剧情与探索 | [魔塔 · 守灯人](games/TVTower/使用帮助.md) 十二层剧情、[弹弓拆堡](games/TVSling/使用帮助.md) 三种弹药 |

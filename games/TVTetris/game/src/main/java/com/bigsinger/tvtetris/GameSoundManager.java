@@ -4,102 +4,34 @@ import android.content.Context;
 import android.media.AudioManager;
 import android.media.SoundPool;
 
-import java.util.HashSet;
-
-/** Loads and plays the short, user-provided game effects without blocking gameplay. */
+/** 原版棋盘的声音也按新版音效表播放，消行和落地不会同时叠响。 */
 final class GameSoundManager {
-    private final HashSet<Integer> loadedSamples = new HashSet<Integer>();
-
-    private SoundPool soundPool;
-    private int clearOne;
-    private int clearTwo;
-    private int clearThree;
-    private int clearFour;
-    private int pieceLand;
-    private int rotate, start, pause, finish;
+    private final int[] samples = new int[BlockSounds.CLIPS.length];
+    private SoundPool pool;
 
     @SuppressWarnings("deprecation")
     GameSoundManager(Context context) {
         try {
-            soundPool = new SoundPool(4, AudioManager.STREAM_MUSIC, 0);
-            soundPool.setOnLoadCompleteListener(new SoundPool.OnLoadCompleteListener() {
-                @Override
-                public void onLoadComplete(SoundPool pool, int sampleId, int status) {
-                    if (status == 0) {
-                        synchronized (loadedSamples) {
-                            loadedSamples.add(sampleId);
-                        }
-                    }
-                }
-            });
-            // User-provided effects: one clip for each clear count and one for landing.
-            clearOne = soundPool.load(context, R.raw.blocks_clear_1, 1);
-            clearTwo = soundPool.load(context, R.raw.blocks_clear_2, 1);
-            clearThree = soundPool.load(context, R.raw.blocks_clear_3, 1);
-            clearFour = soundPool.load(context, R.raw.blocks_clear_4, 1);
-            pieceLand = soundPool.load(context, R.raw.blocks_piece_land, 1);
-            rotate = soundPool.load(context, com.bigsinger.arcade.R.raw.arc_cursor, 1);
-            start = soundPool.load(context, com.bigsinger.arcade.R.raw.arc_start, 1);
-            pause = soundPool.load(context, com.bigsinger.arcade.R.raw.arc_rest, 1);
-            finish = soundPool.load(context, com.bigsinger.arcade.R.raw.arc_returning, 1);
+            pool = new SoundPool(4, AudioManager.STREAM_MUSIC, 0);
+            for (int i=0; i<samples.length; i++) samples[i]=pool.load(context,BlockSounds.CLIPS[i],1);
         } catch (RuntimeException ignored) {
             release();
         }
     }
-
-    void rotate() { play(rotate, .28f, 1f); }
-    void start() { play(start, .38f, 1f); }
-    void pause() { play(pause, .34f, 1f); }
-    void finish() { play(finish, .46f, 1f); }
-
-    void playPieceLand() {
-        play(pieceLand, 0.72f, 1f);
-    }
-
+    void rotate() { play(1); }
+    void start() { play(10); }
+    void pause() { play(11); }
+    void finish() { play(6); }
+    void playPieceLand() { play(2); }
     void playLineClear(int rows) {
-        switch (rows) {
-            case 1:
-                play(clearOne, 0.9f, 1f);
-                break;
-            case 2:
-                play(clearTwo, 0.95f, 1f);
-                break;
-            case 3:
-                play(clearThree, 1f, 1f);
-                break;
-            case 4:
-                play(clearFour, 1f, 1f);
-                break;
-            default:
-                break;
-        }
+        if (rows>0 && rows<=4) play(rows==1?4:rows==2?5:rows==3?9:8);
     }
-
     void release() {
-        SoundPool pool = soundPool;
-        soundPool = null;
-        if (pool != null) {
-            pool.release();
-        }
-        synchronized (loadedSamples) {
-            loadedSamples.clear();
-        }
+        if (pool!=null) { pool.release(); pool=null; }
     }
-
-    private void play(int sampleId, float volume, float rate) {
-        SoundPool pool = soundPool;
-        if (pool == null || sampleId == 0) {
-            return;
-        }
-        synchronized (loadedSamples) {
-            if (!loadedSamples.contains(sampleId)) {
-                return;
-            }
-        }
-        try {
-            pool.play(sampleId, volume, volume, 1, 0, rate);
-        } catch (RuntimeException ignored) {
-            // Sound effects are optional; gameplay must continue if audio is unavailable.
-        }
+    private void play(int id) {
+        if (pool==null || samples[id]==0) return;
+        float volume=BlockSounds.GAIN[id];
+        pool.play(samples[id],volume,volume,1,0,1f);
     }
 }

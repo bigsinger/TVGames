@@ -8,6 +8,9 @@ import android.view.WindowManager;
 public abstract class PlayActivity extends Activity {
     private Deck deck;
     public abstract Game create();
+    /** 游戏自带的 12 个音效，末两项为开始和暂停。缺省沿用大厅音色。 */
+    public int[] soundBank(){return null;}
+    public float soundGain(int effect){return .5f;}
     public boolean launchOther(int mode){return false;}
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);

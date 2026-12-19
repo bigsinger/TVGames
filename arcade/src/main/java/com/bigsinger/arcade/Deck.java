@@ -25,7 +25,7 @@ final class Deck extends View {
     private final SoundPool audio=new SoundPool(6,AudioManager.STREAM_MUSIC,0);
     private final int[] sounds=new int[13];
     private final long[] lastSound=new long[13];
-    private final boolean polish,remix;
+    private final boolean polish,remix,customAudio;
     private int motor,played,actions,scoreFrom,scoreTo;
     private long scoreAt,motorAt,focusAt;
     private int previousFocus;
@@ -115,7 +115,12 @@ final class Deck extends View {
                 ids[9]=com.bigsinger.arcade.R.raw.arc_skip;
                 break;
         }
-        if(remix){
+        int[] bank=host.soundBank();
+        customAudio=bank!=null;
+        if(customAudio){
+            if(bank.length!=12)throw new IllegalArgumentException("音效表长度应为 12");
+            ids=bank;
+        }else if(remix){
             ids[0]=com.bigsinger.arcade.R.raw.arc_cursor;
             ids[3]=game.instrument()==SLING||game.instrument()==BLADE?ids[3]:com.bigsinger.arcade.R.raw.arc_miss;
             ids[4]=com.bigsinger.arcade.R.raw.arc_collect;
@@ -177,7 +182,7 @@ final class Deck extends View {
         return "page="+page+" focus="+focus+" mode="+game.mode+" t="+game.t+" score="+game.score+
             " level="+game.level+" inputs="+actions+" audio="+played+" muted="+muted+" saved="+(!failed&&!blocked)+
             " touch="+touchPad+" held="+game.held+" lastKey="+lastInput+" ok="+pad.input.pressing()+
-            " title="+game.title+" status="+game.status+" / "+game.detail+" / "+game.confirm+" "+game.visibleState();
+            " title="+game.title+" status="+game.status+" / "+game.detail+" / "+(touchPad?game.touchLabel():game.confirm)+" "+game.visibleState();
     }
     private void play(int id){
         if(id<0||muted)return;
@@ -185,6 +190,11 @@ final class Deck extends View {
         long interval=now-lastSound[id];
         if(interval<(id==3?115:id==4||id==8?135:48))return;
         lastSound[id]=now;
+        if(customAudio){
+            float volume=host.soundGain(id);
+            if(audio.play(sounds[id],volume,volume,id>=6?4:id>=2?2:1,0,1f)!=0)played++;
+            return;
+        }
         float gain=id==0?.42f:id==1||id==2?.48f:id==3?.55f:.77f;
         if(interval<185)gain*=.72f;
         if(game.instrument()==MOTOR&&(id==1||id==2||id==5||id==9))gain*=id==9?.32f:.53f;
@@ -210,7 +220,7 @@ final class Deck extends View {
     }
     private void describe(){
         String item=page==MENU?game.modes[focus]:page==PAUSE?pause[focus]:page==RESET?ASK[focus]:page==OVER?END[focus]:
-                page==HELP?game.guide():game.modes[game.mode]+"，"+game.keys+"，确定键"+game.confirm;
+                page==HELP?game.guide():game.modes[game.mode]+"，"+game.keys+"，"+(touchPad?"右下"+game.touchLabel():"确定键"+game.confirm);
         setContentDescription(game.title+"，"+(page==PAUSE?"暂停，":"")+item);
     }
     private void open(int mode,boolean restoring){
@@ -339,7 +349,10 @@ final class Deck extends View {
     }
     @Override public boolean performClick(){
         super.performClick();
-        down(A);
+        if(page==PLAY&&game.touchKey()!=A){
+            lastBack=0;lastInput=game.touchKey();
+            actions++;game.key(lastInput);check();
+        }else down(A);
         return true;
     }
     @Override public boolean onTouchEvent(MotionEvent e){
@@ -501,7 +514,7 @@ final class Deck extends View {
             p.label(game.status,32,334,22,W,191);
             p.label(game.detail,32,371,20,a,191);
             c.restore();
-            pad.draw(c,a,game.confirm);
+            pad.draw(c,a,game.touchLabel());
             return;
         }
         p.label(game.title,35,135,28,W,173);
@@ -529,7 +542,7 @@ final class Deck extends View {
         p.label(game.keys+"      OK  "+game.confirm,279,300,24,Game.Y,722);
         String[] hints=game.guide().split("\n");
         for(int i=0;i<hints.length&&i<3;i++)p.label(hints[i],279,355+44*i,23,W,722);
-        p.label("手机左手点按或滑动方向盘，右手点 OK，可同时操作",279,495,21,SOFT,722);
+        p.label("手机左手点按或滑动方向盘，右下按钮"+game.touchLabel()+"，可同时操作",279,495,21,SOFT,722);
         p.box(278,546,724,62,a,14);
         p.text("OK  /  返回键  /  轻触关闭",640,577,23,INK);
     }

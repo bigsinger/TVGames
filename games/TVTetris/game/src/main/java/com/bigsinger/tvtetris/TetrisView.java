@@ -335,7 +335,7 @@ final class TetrisView extends View {
         }
         if (result.locked) {
             lastDownTapAt = 0L;
-            soundEffects.playPieceLand();
+            if (result.clearedRows.length == 0 && !result.gameOver) soundEffects.playPieceLand();
         }
         if (result.clearedRows.length > 0) {
             flashingRows = result.clearedRows;
@@ -365,7 +365,8 @@ final class TetrisView extends View {
 
     String state() {
         return "running=" + engine.isRunning() + " restored=" + restoredGame
-                + " score=" + engine.getScore() + " lines=" + engine.getLines();
+                  + " score=" + engine.getScore() + " lines=" + engine.getLines()
+                  + " rotation=" + engine.getRotation();
     }
 
     private void announce(String message) {
@@ -479,8 +480,13 @@ final class TetrisView extends View {
         canvas.drawText(touchMode ? "TOP 10" : "TOP 20", left, titleY, textPaint);
         setTextStyle(31f * uiScale, Color.WHITE, Paint.Align.RIGHT, true);
         canvas.drawText("?", right, titleY, textPaint);
-        setTextStyle(13f * uiScale, Color.rgb(119, 139, 166), Paint.Align.RIGHT, false);
-        canvas.drawText("本机最高积分", right - 48f * uiScale, titleY - 2f * uiScale, textPaint);
+        if (touchMode && engine.isRunning()) {
+            setTextStyle(23f * uiScale, 0xff72daff, Paint.Align.CENTER, true);
+            canvas.drawText("Ⅱ 暂停", leftPanel.centerX(), titleY, textPaint);
+        } else {
+            setTextStyle(13f * uiScale, Color.rgb(119, 139, 166), Paint.Align.RIGHT, false);
+            canvas.drawText("本机最高积分", right - 48f * uiScale, titleY - 2f * uiScale, textPaint);
+        }
 
         float lineY = leftPanel.top + 58f * uiScale;
         paint.setColor(Color.rgb(35, 53, 79));
@@ -775,7 +781,7 @@ final class TetrisView extends View {
 
     private void drawTouchControls(Canvas canvas) {
         boolean playing = engine.isRunning();
-        String action = playing ? "暂停" : (engine.isGameOver() || !engine.hasStarted() ? "开始" : "继续");
+        String action = playing ? "旋转" : (engine.isGameOver() || !engine.hasStarted() ? "开始" : "继续");
         canvas.save();
         canvas.translate(0, thumbTop);
         canvas.scale(thumbUnit, thumbUnit);
@@ -829,6 +835,7 @@ final class TetrisView extends View {
         int i = event.getActionIndex(), id = event.getPointerId(i);
         if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP) {
             if (pad.input.release(id) == ThumbInput.IDLE) steer(ThumbInput.IDLE);
+            invalidate();
             return true;
         }
         if (a != MotionEvent.ACTION_DOWN && a != MotionEvent.ACTION_POINTER_DOWN) return true;
@@ -837,7 +844,9 @@ final class TetrisView extends View {
         float x = event.getX(i), y = event.getY(i);
         if (x <= leftPanel.right && y <= leftPanel.top + 60f * uiScale) {
             cancelTouch();
-            showHelp();
+            if (engine.isRunning() && Math.abs(x-leftPanel.centerX()) < leftPanel.width()*.22f)
+                toggleGameState();
+            else showHelp();
         } else if (extraButton.contains(x, y)) {
             cancelTouch();
             if (engine.isRunning()) drop(SystemClock.uptimeMillis(), true, 0);
@@ -856,8 +865,11 @@ final class TetrisView extends View {
 
     @Override public boolean performClick() {
         super.performClick();
-        cancelTouch();
-        toggleGameState();
+        if (engine.isRunning()) handleKey(KeyEvent.KEYCODE_DPAD_UP, 0);
+        else {
+            cancelTouch();
+            toggleGameState();
+        }
         return true;
     }
 
@@ -908,7 +920,7 @@ final class TetrisView extends View {
         pauseAndSave();
         new android.app.AlertDialog.Builder(getContext())
                 .setTitle("俄罗斯方块 · 原版")
-                .setMessage("填满横行即可消除。左右移动，上键旋转，按下加速，快速连按两次下键直落。\n\n按 OK 开始、暂停或继续。手机左手控制方向，右手点 OK 或直落。")
+                .setMessage("填满横行即可消除。左右移动，上键旋转，按下加速，快速连按两次下键直落。\n\n遥控器 OK 开始、暂停或继续。手机点右下旋转，点左上暂停。")
                 .setPositiveButton("知道了", null).show();
     }
 
