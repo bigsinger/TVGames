@@ -1,0 +1,10 @@
+{
+  "order": 340,
+  "namespace": "com.bigsinger.tvfish",
+  "activity": "com.bigsinger.tvfish.MainActivity",
+  "title": "星湖垂钓",
+  "subtitle": "观察浮标，稳住钓线带鱼回岸",
+  "minSdk": 19,
+  "prefix": "tvfish",
+  "arcade": true
+}
