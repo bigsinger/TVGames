@@ -1,0 +1,10 @@
+{
+  "order": 300,
+  "namespace": "com.bigsinger.tvpong",
+  "activity": "com.bigsinger.tvpong.MainActivity",
+  "title": "极光乒乓",
+  "subtitle": "改变拍面触点，打出刁钻回球",
+  "minSdk": 19,
+  "prefix": "tvpong",
+  "arcade": true
+}
