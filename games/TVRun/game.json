@@ -1,0 +1,10 @@
+{
+  "order": 110,
+  "namespace": "com.bigsinger.tvrun",
+  "activity": "com.bigsinger.tvrun.MainActivity",
+  "title": "风行信使",
+  "subtitle": "跃过断桥，送达山海来信",
+  "minSdk": 19,
+  "prefix": "tvrun",
+  "arcade": true
+}
