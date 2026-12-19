@@ -1,0 +1,10 @@
+{
+  "order": 240,
+  "namespace": "com.bigsinger.tvpipe",
+  "activity": "com.bigsinger.tvpipe.MainActivity",
+  "title": "云山水渠",
+  "subtitle": "转动铜管，让泉水流遍山城",
+  "minSdk": 19,
+  "prefix": "tvpipe",
+  "arcade": true
+}
