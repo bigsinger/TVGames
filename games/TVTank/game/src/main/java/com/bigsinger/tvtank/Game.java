@@ -7,21 +7,22 @@ import static com.bigsinger.tvtank.Battlefield.*;
 /** 逻辑固定为每秒 60 步，所有冷却和移动均只随模拟时间前进。 */
 final class Game implements Serializable {
     private static final long serialVersionUID = 1L;
-    static final int GUARD=0, FLAGS=1, DUEL=2, RUSH=3, BOSS=4;
+    static final int GUARD=0, FLAGS=1, DUEL=2, RUSH=3, BOSS=4, TEAM=5, MODE_COUNT=6;
+    static final int[] FORTS={2*W+3,2*W+13,8};
     static final int[] FLAG_CELLS = { 2*W+1, 4*W+8, 2*W+15 };
     static final int[] DX = {0,1,0,-1}, DY = {-1,0,1,0};
     static final float[] CAPS = {1.55f, 2.05f, 2.55f};
     static final int STAR=0, SHIELD=1, CLOCK=2, BOMB=3, HEART=4, TOOL=5;
     static final int SHOT=1, HIT=2, BOOM=3, BONUS=4, WIN=5, LOSE=6;
     static final int ACTIVE=0, CLEARED=1, LOST=2, TIME_UP=3;
-    static final int SCOUT=1, FAST=2, HEAVY=3, RIVAL=4, TITAN=5;
+    static final int SCOUT=1, FAST=2, HEAVY=3, RIVAL=4, TITAN=5, ALLY=6;
     static final int TRACK=0, FLANK=1, EVADE=2, AIM=3, BREAK=4;
     static final int HUNTER=0, INTERCEPTOR=1, SENTINEL=2;
 
     static final class Tank implements Serializable {
         private static final long serialVersionUID = 1L;
         float x,y,travel;
-        int kind, dir, hp, cooldown, shield, flash, plan, steps, burst, recoil;
+        int kind, dir, hp, vent, cooldown, shield, flash, plan, steps, burst, recoil;
         boolean bonus;
         Tank(int type, int col, int row, int health) {
             x=col; y=row; kind=type; hp=health; dir=type==0?0:2;
@@ -38,9 +39,9 @@ final class Game implements Serializable {
         private static final long serialVersionUID = 1L;
         float x,y;
         int dir,power;
-        boolean friendly;
+        boolean friendly, assist;
         Shell(Tank t, float offset, int damage) {
-            dir=t.dir; friendly=t.kind==0; power=damage;
+            dir=t.dir; assist=t.kind==ALLY; friendly=t.kind==0||assist; power=damage;
             x=t.x+DX[dir]*.32f+DY[dir]*offset;
             y=t.y+DY[dir]*.32f+DX[dir]*offset;
         }
@@ -62,7 +63,10 @@ final class Game implements Serializable {
     String message="";
     boolean coreLost;
     Battlefield map;
-    Tank player;
+    Tank player,ally;
+    int[] forts;
+    int repair,objective;
+    boolean twins;
     final ArrayList<Tank> foes = new ArrayList<>();
     final ArrayList<Shell> shells = new ArrayList<>();
     final ArrayList<Impact> effects = new ArrayList<>();
@@ -87,15 +91,24 @@ final class Game implements Serializable {
         armor=3; state=ACTIVE; item=-1;
         time=spawned=kills=flags=rounds=defeats=freeze=fortify=transition=slide=messageTime=0;
         quota=12+Math.min(8,level-1);
-        bossHp=9+Math.min(7,level-1);
+        bossHp=6+Math.min(4,level-1);
         if (mode==DUEL) {
             lives=3;
             startRound();
         } else {
             respawn();
-            if (mode==BOSS) spawn(8,TITAN);
-            else spawn(8,SCOUT);
-            spawn(1,SCOUT); spawn(15,mode==BOSS ? SCOUT : FAST);
+            if (mode==BOSS) {
+                twins=true;spawn(4,TITAN);spawn(12,TITAN);
+                foes.get(1).cooldown+=55;
+                notice("正面装甲  ·  绕到侧后开火");
+            } else {
+                if (mode==TEAM) {
+                    forts=new int[]{3,3,4};repair=0;objective=choose(2);
+                    deploy();spawn(8,HEAVY);foes.get(0).y=3;
+                    notice("联手击破两座红塔，再攻总部");
+                } else spawn(8,SCOUT);
+                spawn(1,SCOUT); spawn(15,FAST);
+            }
             spawnWait=210;
         }
         if (mode!=DUEL) {
@@ -105,6 +118,22 @@ final class Game implements Serializable {
         }
     }
 
+    void upgradeSiege() {
+        if (mode!=BOSS || twins || state!=ACTIVE) return;
+        for (int i=foes.size()-1;i>=0;i--) if (foes.get(i).kind!=TITAN) foes.remove(i);
+        for (int i=shells.size()-1;i>=0;i--) if (!shells.get(i).friendly) shells.remove(i);
+        for (int i=0;i<W && foes.size()<2;i++) {
+            int x=(12+i)%W;
+            if (free(null,x,0)) spawn(x,TITAN);
+        }
+        twins=true;
+    }
+    private void deploy() {
+        for (int i=0;i<W;i++) {
+            int x=((objective==0?4:12)+i)%W;
+            if (free(null,x,12)) {ally=new Tank(ALLY,x,12,3);ally.dir=0;ally.shield=45;return;}
+        }
+    }
     private void startRound() {
         shells.clear(); foes.clear(); freeze=0; slide=0;
         respawn();
@@ -134,8 +163,8 @@ final class Game implements Serializable {
     }
 
     private void reinforce() {
-        if (mode==DUEL || (mode==GUARD && spawned>=quota)) return;
-        int limit=mode==BOSS ? 3 : mode==RUSH ? 5 : Math.min(5,3+level/3);
+        if (mode==BOSS || mode==DUEL || (mode==GUARD && spawned>=quota)) return;
+        int limit=mode==RUSH ? 5 : Math.min(5,3+level/3);
         if (foes.size()>=limit || --spawnWait>0) return;
         int offset=choose(3);
         for (int i=0;i<3;i++) {
@@ -149,7 +178,7 @@ final class Game implements Serializable {
     }
 
     float enemySpeed(Tank t) {
-        float base=t.kind==FAST?1.76f:t.kind==RIVAL?2.05f:t.kind==TITAN?1.18f:1.32f;
+        float base=t.kind==ALLY?2.0f:t.kind==FAST?1.76f:t.kind==RIVAL?2.05f:t.kind==TITAN?1.18f:1.32f;
         if (t.kind==RIVAL && opponent()==SENTINEL) base-=.35f;
         return Math.min(CAPS[speed],base+.08f*Math.min(level-1,9)+(speed-1)*.27f);
     }
@@ -163,6 +192,7 @@ final class Game implements Serializable {
     }
 
     boolean occupied(Tank t,float x,float y) {
+        if (ally!=null && t!=ally && near(ally,x,y,.82f)) return true;
         if (t!=player && player!=null && near(player,x,y,.82f)) return true;
         for (int i=0;i<foes.size();i++) {
             Tank f=foes.get(i);
@@ -204,16 +234,18 @@ final class Game implements Serializable {
         boolean ours=t==player;
         if (ours) {
             int count=0;
-            for (int i=0;i<shells.size();i++) if (shells.get(i).friendly) count++;
+            for (int i=0;i<shells.size();i++) if (shells.get(i).friendly&&!shells.get(i).assist) count++;
             if (count>=power+1) return;
         }
         t.recoil=4;
         shells.add(new Shell(t,0,ours?power:1));
         if (t.kind==TITAN) {
+            t.vent=48;
             shells.add(new Shell(t,.78f,1));
             shells.add(new Shell(t,-.78f,1));
         }
         t.cooldown=ours ? 23-power*4 : Math.max(62,116-4*Math.min(level,10))-speed*8+choose(36);
+        if (t.kind==ALLY) t.cooldown=38+choose(14);
         if (t.kind==RIVAL) t.cooldown=(opponent()==SENTINEL?45:56)+choose(28);
         if (ours) sound=Math.max(sound,SHOT);
     }
@@ -237,6 +269,11 @@ final class Game implements Serializable {
         if (trigger) fire(player);
         collect();
         if (state!=ACTIVE) return;
+        if (mode==TEAM) {
+            if (ally==null && --repair<=0) deploy();
+            if (pilot==null) pilot=new Pilot();
+            if (ally!=null) pilot.act(this,ally);
+        }
         if (freeze==0) {
             reinforce();
             if (pilot==null) pilot=new Pilot();
@@ -266,6 +303,24 @@ final class Game implements Serializable {
             return true;
         }
         if (tile==CORE) {
+            if (mode==TEAM && s.friendly) {
+                for (int i=0;i<3;i++) if (at==FORTS[i]) {
+                    if (i==2&&(forts[0]+forts[1]>0||s.assist)) {
+                        if (!s.assist && messageTime==0) notice("先击毁左右两座防御塔");
+                        break;
+                    }
+                    if (--forts[i]==0) {
+                        map.land[at]=ROAD;
+                        effects.add(new Impact(at%W,at/W,400));score+=400;sound=BOOM;
+                        if (i==2) clear();
+                        else {
+                            objective=1-i;
+                            notice(forts[0]+forts[1]==0?"总部解锁  ·  由你发起总攻":"外塔已破  ·  转向另一侧");
+                        }
+                    }
+                    break;
+                }
+            }
             if (!s.friendly && mode==GUARD && --armor==0) {
                 coreLost=true; lost();
             }
@@ -284,10 +339,22 @@ final class Game implements Serializable {
             for (int i=0;i<foes.size();i++) {
                 Tank f=foes.get(i);
                 if (!near(f,s.x,s.y,f.kind==TITAN?.60f:.46f)) continue;
+                if (f.kind==TITAN && s.dir==(f.dir+2)%4) {
+                    if (messageTime==0) notice("正面弹开  ·  攻击侧后");
+                    spark(s.x,s.y);return true;
+                }
                 if (f.shield==0 && --f.hp<=0) destroy(i);
                 else { f.flash=7; spark(s.x,s.y); }
                 return true;
             }
+        } else if (ally!=null && near(ally,s.x,s.y,.45f)) {
+            if (ally.shield==0) {
+                if (--ally.hp==0) {
+                    effects.add(new Impact(ally.x,ally.y,0));ally=null;repair=240;
+                    notice("僚车抢修中  ·  四秒后归队");
+                } else {ally.flash=10;ally.shield=45;}
+            }
+            spark(s.x,s.y);return true;
         } else if (near(player,s.x,s.y,.45f)) {
             if (player.shield==0) {
                 effects.add(new Impact(player.x,player.y,0)); sound=BOOM;
@@ -316,7 +383,9 @@ final class Game implements Serializable {
         if (mode==DUEL) {
             if (++rounds==3) clear();
             else { startRound(); notice("我方得分"); }
-        } else if (f.kind==TITAN) clear();
+        } else if (f.kind==TITAN) {
+            if (foes.isEmpty()) clear();else notice("击破一辆  ·  还剩一辆");
+        }
         else if (f.bonus && item<0) {
             itemPos=cell(f.x,f.y);
             itemTime=780;

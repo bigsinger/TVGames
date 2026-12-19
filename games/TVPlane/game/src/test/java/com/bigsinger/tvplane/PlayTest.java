@@ -22,9 +22,11 @@ public class PlayTest {
 
     @Test public void shieldAndFire(){
         Play g=new Play();g.start(0,1);g.tick();
-        assertEquals(1,g.shots.size());
+        assertEquals(2,g.shots.size());
+        assertTrue(g.shots.get(0).x<g.x&&g.shots.get(1).x>g.x);
         g.key(Game.A);g.hurt();assertEquals(5,g.hp);
-        for(int i=0;i<121;i++)g.tick();
+        assertEquals(75,g.shield);
+        for(int i=0;i<76;i++)g.tick();
         g.key(Game.A);g.hurt();assertEquals(4,g.hp);
         assertTrue(g.energy<480);
     }

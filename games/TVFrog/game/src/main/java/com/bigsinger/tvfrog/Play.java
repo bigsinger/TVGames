@@ -23,7 +23,7 @@ public final class Play extends Game {
     public void init(){keys="四向跳跃";confirm="向前跳";}
     void back(){x=400;row=8;cool=32;jump=0;}
     void miss(){
-        back();fx(3);if(--hearts==0){note="未能过河";end(false);}
+        msg(row>4?"留意来车  ·  等待绿箭头":"看准木筏再跳");back();fx(3);if(--hearts==0){status="爱心 × 0";note="未能过河";end(false);}
     }
     public void key(int k){
         if(cool>0||jump>0)return;
@@ -36,7 +36,7 @@ public final class Play extends Game {
             }
             if(mode==1)flower[slot]=true;
             reached++;score+=500;fx(8);
-            if(mode==0||reached>=3){row=0;note="平安抵达";end(true);return;}
+            if(mode==0||reached>=3){row=0;detail="到达 "+reached+" 次";note="平安抵达";end(true);return;}
             level++;back();return;
         }
         row=r;x=u;jump=8;fx(9);
@@ -51,6 +51,16 @@ public final class Play extends Game {
     }
     public void touch(float u,float v,boolean first){
         if(!first)return;u-=x;v-=y(row);key(abs(u)>abs(v)?u<0?L:R:v>24?D:U);
+    }
+    boolean landing(int r){
+        if(r==0){
+            int slot=round((x-160)/240);
+            return mode!=1||slot>=0&&slot<3&&!flower[slot]&&abs(x-160-slot*240)<=64;
+        }
+        if(r<4)return distance(x,r)<97;
+        if(r==4)return true;
+        float next=x-speed(r)*12;
+        return safe(x,r)&&safe(next,r);
     }
     void frog(P p){
         for(int d=-1;d<=1;d+=2){
@@ -84,6 +94,13 @@ public final class Play extends Game {
                     p.dot(44,10,5,Y);p.dot(44,-12,5,Y);p.pop();
                 }
             }
+        }
+        if(row>0&&cool==0){
+            float v=y(row-1);
+            boolean ok=landing(row-1);
+            p.ring(x,v,16,3,ok?M:Y,INK);
+            if(ok)p.poly(M,x-9,v+5,x,v-7,x+9,v+5);
+            else p.line(x-7,v,x+7,v,4,Y);
         }
         if(cool>0)p.ring(x,y(row),30+cool%8,3,Y,0x24724a);
         p.at(x,y(row)-8*sinf(jump*.39f),1+.24f*sinf(jump*.39f));frog(p);p.pop();

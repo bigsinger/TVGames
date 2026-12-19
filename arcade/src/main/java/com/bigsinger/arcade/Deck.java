@@ -24,6 +24,9 @@ final class Deck extends View {
     private final Surface p=new Surface();
     private final SoundPool audio=new SoundPool(6,AudioManager.STREAM_MUSIC,0);
     private final int[] sounds=new int[10];
+    private final long[] lastSound=new long[10];
+    private int variation;
+    private static final int HOLD=780, SHOW=2280, UNLOCK=2680;
     private final String[] pause={"继续游戏","音效","重新开始","选择模式","保存并退出"};
     private Game game;
     private int page,focus,best,heldFor,primary=-1,secondary=-1;
@@ -34,7 +37,7 @@ final class Deck extends View {
     Deck(PlayActivity host){
         super(host);this.host=host;
         game=host.create();
-        prefs=host.getSharedPreferences("arcade."+game.getClass().getName(),Context.MODE_PRIVATE);
+        prefs=host.getSharedPreferences(game.storage(),Context.MODE_PRIVATE);
         muted=prefs.getBoolean("mute",false);
         int[] ids={com.bigsinger.arcade.R.raw.arc_click,com.bigsinger.arcade.R.raw.arc_shot,com.bigsinger.arcade.R.raw.arc_hit,com.bigsinger.arcade.R.raw.arc_crash,com.bigsinger.arcade.R.raw.arc_gem,
                 com.bigsinger.arcade.R.raw.arc_pop,com.bigsinger.arcade.R.raw.arc_lost,com.bigsinger.arcade.R.raw.arc_win,com.bigsinger.arcade.R.raw.arc_chord,com.bigsinger.arcade.R.raw.arc_jump};
@@ -63,6 +66,22 @@ final class Deck extends View {
                 ids[3]=com.bigsinger.arcade.R.raw.arc_boom;
                 ids[5]=com.bigsinger.arcade.R.raw.arc_thud;
                 break;
+            case SLING:
+                ids[0]=com.bigsinger.arcade.R.raw.arc_tap;
+                ids[1]=com.bigsinger.arcade.R.raw.arc_split;
+                ids[2]=com.bigsinger.arcade.R.raw.arc_metal;
+                ids[3]=com.bigsinger.arcade.R.raw.arc_timber;
+                ids[5]=com.bigsinger.arcade.R.raw.arc_shard;
+                ids[8]=com.bigsinger.arcade.R.raw.arc_boom;
+                ids[9]=com.bigsinger.arcade.R.raw.arc_launch;
+                break;
+            case BLADE:
+                ids[0]=com.bigsinger.arcade.R.raw.arc_tap;
+                ids[2]=com.bigsinger.arcade.R.raw.arc_thud;
+                ids[3]=com.bigsinger.arcade.R.raw.arc_blade;
+                ids[4]=com.bigsinger.arcade.R.raw.arc_bell;
+                ids[5]=com.bigsinger.arcade.R.raw.arc_metal;
+                break;
             case PLUCK:
                 ids[0]=com.bigsinger.arcade.R.raw.arc_tap;
                 ids[1]=com.bigsinger.arcade.R.raw.arc_string;
@@ -81,9 +100,14 @@ final class Deck extends View {
     void release(){audio.release();}
     private void play(int id){
         if(id<0||muted)return;
-        float gain=id==0?.36f:id==1||id==2?.43f:.65f;
-        float rate=id==5?1f+(game.t%5)*.028f:1f;
-        audio.play(sounds[id],gain,gain,1,0,rate);
+        long now=SystemClock.uptimeMillis();
+        long interval=now-lastSound[id];
+        if(interval<(id==3?115:id==4||id==8?135:48))return;
+        lastSound[id]=now;
+        float gain=id==0?.42f:id==1||id==2?.48f:id==3?.55f:.77f;
+        if(interval<185)gain*=.72f;
+        float rate=(id<4||id==5||id==9)?1f+((variation++*7)%9-4)*.013f:1f;
+        audio.play(sounds[id],gain,gain,id==6||id==7?4:id>=3?2:1,0,rate);
     }
     private void change(int state){
         game.resetInput();
@@ -100,7 +124,8 @@ final class Deck extends View {
             try{
                 Game old=Game.read(Base64.decode(s,Base64.NO_WRAP),game.getClass());
                 if(old.mode!=mode)throw new IOException();
-                game=old;
+                old.modes=game.modes;old.goals=game.goals;
+                old.restored();game=old;
             }catch(Exception e){
                 blocked=!prefs.edit().putString("backup."+mode+"."+System.currentTimeMillis(),s).commit();
                 s=null;
@@ -130,8 +155,14 @@ final class Deck extends View {
         audio.autoPause();
     }
     private void check(){
-        if(game.sound>=0){play(game.sound);game.sound=-1;}
-        if(game.result!=0&&page==PLAY){change(OVER);save();}
+        if(game.result!=0&&page==PLAY){
+            game.sound=-1;
+            change(OVER);save();
+            long transition=entered;
+            postDelayed(()->{
+                if(page==OVER&&entered==transition&&hasWindowFocus())play(game.result>0?7:6);
+            },HOLD);
+        }else if(game.sound>=0){play(game.sound);game.sound=-1;}
         invalidate();
     }
     private void back(){
@@ -153,7 +184,7 @@ final class Deck extends View {
             if(k<A){game.held=k;heldFor=0;}
             game.key(k);check();return;
         }
-        if(page==OVER&&SystemClock.uptimeMillis()-entered<400)return;
+        if(page==OVER&&SystemClock.uptimeMillis()-entered<UNLOCK)return;
         if(k!=A){
             focus=(focus+(k==D||k==R?1:rows()-1))%rows();
             play(0);invalidate();return;
@@ -180,7 +211,8 @@ final class Deck extends View {
         change(PLAY);save();
     }
     private int rows(){return page==MENU?game.modes.length:page==PAUSE?5:page==RESET?2:3;}
-    private int first(){return page==MENU?376-rows()*45:411-rows()*34;}
+    private int pitch(){return rows()>=7?79:90;}
+    private int first(){return page==MENU?376-rows()*pitch()/2:411-rows()*34;}
     private int pad(float x,float y){
         for(int k=0;k<4;k++)if(Math.abs(x-X[k])<31&&Math.abs(y-H[k])<31)return k;
         return -1;
@@ -202,7 +234,8 @@ final class Deck extends View {
         }else if(a==MotionEvent.ACTION_DOWN||a==MotionEvent.ACTION_POINTER_DOWN){
             if(page!=PLAY){
                 if(a!=MotionEvent.ACTION_DOWN)return true;
-                int dy=page==MENU?90:68, idx=(int)((y-first())/dy);
+                if(page==OVER&&SystemClock.uptimeMillis()-entered<UNLOCK)return true;
+                int dy=page==MENU?pitch():68, idx=(int)((y-first())/dy);
                 if(y>=first()&&idx<rows()&&y<first()+(idx+1)*dy-6
                         &&x>=(page==MENU?660:398)&&x<(page==MENU?1220:882)){
                     focus=idx;performClick();
@@ -247,7 +280,8 @@ final class Deck extends View {
         else{
             if(page==PLAY)advance();
             playfield(c);
-            if(page!=PLAY)overlay(c);
+            if(page==OVER)finishScene(c);
+            else if(page!=PLAY)overlay(c);
         }
         c.restore();
     }
@@ -270,14 +304,14 @@ final class Deck extends View {
         p.word("0"+(focus+1)+"   /   0"+rows(),1210,first()-54,22,a,126,1);
         for(int i=0;i<rows();i++){
             boolean on=i==focus;
-            int y=first()+i*90,fg=on?INK:W;
-            p.tile(661,y,556,77,on?a:0x192943,12);
+            int y=first()+i*pitch(),fg=on?INK:W;
+            p.tile(661,y,556,pitch()-11,on?a:0x192943,12);
             p.word(on?"▶":"0"+(i+1),699,y+38,22,on?INK:a,46,0);
             p.label(game.modes[i],737,y+25,26,fg,330);
-            p.label(game.goals[i],737,y+55,18,on?0x213450:SOFT,452);
+            p.label(game.goals[i],737,y+(pitch()==79?50:55),18,on?0x213450:SOFT,452);
             if(prefs.contains("run"+i))p.word("续玩",1190,y+25,19,fg,84,1);
         }
-        p.label("最佳成绩     "+prefs.getInt("best"+focus,0),667,first()+rows()*90+33,22,a,500);
+        p.label("最佳成绩     "+prefs.getInt("best"+focus,0),667,first()+rows()*pitch()+28,22,a,500);
     }
     private void playfield(Canvas c){
         int a=game.color;
@@ -323,6 +357,33 @@ final class Deck extends View {
         }
         p.tile(1060,583,180,79,a,16);
         p.text("OK",1150,604,18,INK);p.word(game.confirm,1150,637,24,INK,160,0);
+    }
+    private void finishScene(Canvas c){
+        long elapsed=SystemClock.uptimeMillis()-entered;
+        if(elapsed<UNLOCK)postInvalidateOnAnimation();
+        if(elapsed<HOLD)return;
+        if(elapsed>=UNLOCK){overlay(c);return;}
+        if(elapsed>=SHOW){
+            float v=(elapsed-SHOW)/(float)(UNLOCK-SHOW);
+            c.saveLayerAlpha(0,0,1280,720,(int)(255*v),Canvas.ALL_SAVE_FLAG);
+            c.translate(0,26*(1-v)*(1-v));overlay(c);c.restore();return;
+        }
+        boolean won=game.result>0;
+        int color=won?Game.Y:F;
+        float v=(elapsed-HOLD)/(float)(SHOW-HOLD);
+        float f=Math.min(1f,Math.min(v*5,(1-v)*6));
+        c.saveLayerAlpha(0,0,1280,720,(int)(255*f),Canvas.ALL_SAVE_FLAG);
+        c.translate(0,22*(1-f)*(1-f));
+        p.box(322,474,636,131,shade(color,.6f),24);
+        p.box(326,478,628,123,INK,21);
+        p.text(won?"挑战成功":"本局结束",640,516,35,color);
+        p.word(game.note+"   ·   "+game.score+" 分   ·   "+clock(game.t),640,566,22,W,577,0);
+        if(won)for(int i=0;i<38;i++){
+            float x=640+(i%2==0?1:-1)*(90+((i*73)%330)*v);
+            float y=537-v*(550+i*37%540)+560*v*v;
+            p.star(x,y,5+i%6,COLORS[i%7]);
+        }
+        c.restore();
     }
     private void overlay(Canvas c){
         c.drawColor(0xbb030719);

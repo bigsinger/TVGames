@@ -18,15 +18,26 @@ public final class Play extends Game {
     int[] body=new int[SIZE],rival=new int[SIZE],queue=new int[2];
     boolean[] wall=new boolean[SIZE];
     int dir,queued,length,other,food,ate,enemy,cooldown,leaves=2,slow,budget;
+    int second=-1,turns,gold=-1,ttl,chain,comboUntil,pop,prize,danger=-1,shield;
+    boolean ready;
     static final int[] GOAL={15,20,12,10,1};
     public void init(){
         keys="方向键转弯";confirm=mode==4?"重试本关":"薄荷减速";
         board();
     }
+    @Override public void restored(){
+        // 旧档没有双果、起步保护和连击计时。
+        if(turns==0&&second==0&&gold==0){
+            gold=second=danger=-1;
+            if(mode==3)second=empty(food);
+        }
+    }
     void board(){
-        Arrays.fill(wall,false);length=5;other=mode==3?4:0;dir=R;queued=0;cooldown=43;
+        Arrays.fill(wall,false);length=5;other=mode==3?4:0;dir=R;queued=0;cooldown=20;
+        ready=mode!=4;turns=0;second=gold=danger=-1;shield=mode==4?0:1;
+        ttl=pop=chain=comboUntil=0;
         for(int i=0;i<length;i++)body[i]=COL*8+6-i;
-        for(int i=0;i<other;i++)rival[i]=COL*5+17+i;
+        for(int i=0;i<other;i++)rival[i]=COL*4+17+i;
         if(mode==2||mode==4){
             for(int y=0;y<ROW;y++){
                 if(y>=3&&y<=13)wall[y*COL+9]=true;
@@ -36,6 +47,7 @@ public final class Play extends Game {
             wall[COL*8+2]=false;
         }
         food=mode==4?(level==1?8*COL+12:level==2?10*COL+19:2*COL+20):mode==2?COL*8+8:COL*8+13;
+        if(mode==3){food=COL*8+10;second=COL*4+13;}
         budget=level==1?18:level==2?23:32;
         hud();
     }
@@ -43,6 +55,7 @@ public final class Play extends Game {
     void hud(){
         status="果实  "+ate+" / "+GOAL[mode];
         detail=mode==4?"剩余 "+budget+" 步":mode==3?"对手  "+enemy+" / 10":"薄荷叶  "+leaves;
+        if(mode!=4)confirm=slow>0?"减速中":"减速 × "+leaves;
     }
     int next(int cell,int k){
         int x=cell%COL+DX[k],y=cell/COL+DY[k];
@@ -55,15 +68,19 @@ public final class Play extends Game {
         for(int i=0;i<b;i++)if(rival[i]==x)return false;
         return true;
     }
-    void place(){
-        int start=rand(SIZE);
+    int distance(int a,int b){return abs(a%COL-b%COL)+abs(a/COL-b/COL);}
+    int empty(int except){
+        int pick=-1,count=0;
         for(int i=0;i<SIZE;i++){
-            int x=(start+i)%SIZE;
-            if(free(x,length,other)&&!(x%COL==2&&x/COL==8)){food=x;return;}
+            if(i==except||i==gold||!free(i,length,other))continue;
+            if(mode==2&&i%COL==2&&i/COL==8)continue;
+            if(other>0&&(distance(i,body[0])<3||distance(i,rival[0])<3))continue;
+            if(rand(++count)==0)pick=i;
         }
-        end(true);
+        return pick;
     }
     public void key(int k){
+        if(ready){ready=false;if(k==A)return;}
         if(k==A){
             if(mode==4)board();
             else if(leaves>0&&slow==0){leaves--;slow=300;fx(8);hud();}
@@ -79,36 +96,80 @@ public final class Play extends Game {
         float u=x-(43+body[0]%COL*34),v=y-(48+body[0]/COL*34);
         key(abs(u)>abs(v)?u<0?L:R:v<0?U:D);
     }
-    int hunt(){
-        int best=-1,minCost=999;
+    int hunt(int playerNext){
+        int best=-1,bestValue=Integer.MIN_VALUE;
+        int[] q=new int[SIZE],dist=new int[SIZE];
         for(int k=0;k<4;k++){
-            int x=next(rival[0],k);if(!free(x,length,other-1))continue;
-            int cost=abs(x%COL-food%COL)+abs(x/COL-food/COL);
-            if(cost<minCost){minCost=cost;best=x;}
+            int start=next(rival[0],k);
+            if(!free(start,length,other-1))continue;
+            Arrays.fill(dist,-1);q[0]=start;dist[start]=0;
+            int count=1,goal=999;
+            for(int i=0;i<count;i++){
+                int cell=q[i];
+                if(cell==food||cell==second)goal=min(goal,dist[cell]);
+                for(int j=0;j<4;j++){
+                    int z=next(cell,j);
+                    if(z==playerNext||!free(z,length,other)||dist[z]>=0)continue;
+                    q[count++]=z;dist[z]=dist[cell]+1;
+                }
+            }
+            int value=min(28,count)-min(48,goal)*7;
+            if(count<other+1)value-=500;
+            if(start==playerNext)value-=900;
+            if(turns<=10&&start/COL>=7)value-=200;
+            if(value>bestValue){bestValue=value;best=start;}
         }
         return best;
     }
     void move(){
         if(queued>0){dir=queue[0];queue[0]=queue[1];queued--;}
-        int head=next(body[0],dir),r=other>0?hunt():-1;
-        if(!free(head,length-(head==food?0:1),other)||head==r){note="小心前方";end(false);return;}
+        int head=next(body[0],dir);
+        boolean rivalMoves=other>0&&(turns%4!=0||enemy>=8);
+        int r=rivalMoves?hunt(head):other>0?rival[0]:-1;
+        boolean hit=head>=0&&(head==food||head==second);
+        if(!free(head,length-(hit?0:1),other)||head==r){
+            if(shield>0){
+                shield--;ready=true;danger=dir;queued=0;cooldown=15;fx(2);return;
+            }
+            note=head<0?"碰到边界":wall[head]?"撞上栅栏":head==r?"两蛇迎面相撞":"碰到蛇身";
+            end(false);return;
+        }
+        danger=-1;turns++;
         if(other>0&&r<0){note="对手无路可走";score+=350;end(true);return;}
-        boolean hit=head==food;
         System.arraycopy(body,0,body,1,length-(hit?0:1));body[0]=head;
-        if(hit){length++;ate++;score+=100+ate*10;fx(4);if(ate%5==0)leaves=min(3,leaves+1);}
-        if(other>0){
-            System.arraycopy(rival,0,rival,1,other);rival[0]=r;
-            if(r==food){other++;enemy++;fx(2);}
+        if(hit){
+            length++;ate++;chain=t<comboUntil?min(5,chain+1):1;comboUntil=t+260;
+            score+=(100+ate*10)*chain;fx(chain>1?8:4);
+            if(ate%5==0)leaves=min(3,leaves+1);
+            pop=26;prize=head;
+        }
+        if(rivalMoves){
+            boolean got=r==food||r==second;
+            System.arraycopy(rival,0,rival,1,other-(got?0:1));rival[0]=r;
+            if(got){other++;enemy++;if(!hit)fx(2);}
+        }
+        if(gold>=0&&head==gold){
+            score+=500;leaves=min(3,leaves+1);shield=1;gold=-1;ttl=0;fx(8);msg("金果  +500  ·  恢复防撞");
+        }else if(gold>=0&&r==gold)gold=-1;
+        if(mode!=4){
+            if(head==food||r==food)food=empty(second);
+            if(second>=0&&(head==second||r==second))second=empty(food);
+            if(food<0){note="果园已满";end(true);return;}
+            if(hit&&ate%3==0&&gold<0){
+                gold=empty(food);if(gold==second)gold=-1;ttl=360;
+            }
         }
         if(ate>=GOAL[mode]){
             if(mode==4&&level<3){level++;ate=0;board();msg("下一座果园");return;}
             note="采摘完成";end(true);
         }else if(enemy>=10||(mode==4&&--budget==0)){note=mode==4?"步数耗尽":"对手领先";end(false);}
-        else if(hit||r==food)place();
         hud();
     }
     public void step(){
-        if(slow>0)slow--;
+        if(ready)return;
+        if(ttl>0&&--ttl==0)gold=-1;
+        if(pop>0)pop--;
+        if(slow>0&&--slow==0)hud();
         if(mode!=4&&--cooldown<=0){move();cooldown=pace();}
     }
     void apple(P p,float x,float y,float s){
@@ -142,9 +203,23 @@ public final class Play extends Game {
             if(wall[i]){p.tile(x+1,y,32,29,0x865235,6);p.dot(x+16,y+14,10,0xb27751);p.dot(x+16,y+14,5,0x8c5a42);}
         }
         apple(p,43+food%COL*34,48+food/COL*34,1+.1f*sinf(t*.13f));
+        if(second>=0)apple(p,43+second%COL*34,48+second/COL*34,1+.1f*cosf(t*.13f));
+        if(gold>=0){
+            int x=43+gold%COL*34,y=48+gold/COL*34;
+            p.star(x,y,17+sinf(t*.14f)*4,Y);p.dot(x,y,5,W);
+            p.rect(x-15,y+17,30*ttl/360f,3,Y);
+        }
+        if(pop>0)for(int i=0;i<8;i++){
+            float d=2*(26-pop);p.dot(43+prize%COL*34+d*cosf(i*.785f),48+prize/COL*34+d*sinf(i*.785f),pop*.2f,Y);
+        }
+        if(shield>0)p.ring(43+body[0]%COL*34,48+body[0]/COL*34,22,2,B,0x194237);
         snake(p,body,length,slow>0?B:G,dir);
         if(other>0){int diff=rival[0]-rival[1];snake(p,rival,other,O,diff==1?R:diff==-1?L:diff>0?D:U);}
         if(slow>0)p.rect(24,621,752*slow/300f,6,B);
+        if(ready){
+            p.box(166,528,468,58,INK,15);
+            p.text(danger>=0?"护盾拦截  ·  换个方向继续":"方向键出发  ·  蓝圈可防撞一次",400,556,23,danger>=0?Y:W);
+        }else if(chain>=2&&comboUntil>t)p.text("连吃 × "+chain,400,16,19,Y);
     }
     public void cover(P p){
         p.grad(0x123e46,0x4a9966);

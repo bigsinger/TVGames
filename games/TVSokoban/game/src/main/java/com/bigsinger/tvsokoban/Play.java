@@ -9,8 +9,8 @@ public final class Play extends Game {
     @Override public int instrument(){return WOOD;}
     private static final long serialVersionUID=1;
     public Play(){
-        super("推箱子","松果货运",O,
-              new String[]{"林间仓库","精算搬运","冰湖码头","双门车站","每日货单"},
+        super("推箱子","北港物流",O,
+              new String[]{"重载仓库","精算搬运","冰湖码头","双门车站","每日货单"},
               new String[]{"将所有木箱推到星标上","用最少推动次数过关","让木箱滑过冰面","借助传送门绕到箱后","完成今日抽取的仓库"});
     }
 
@@ -41,19 +41,58 @@ public final class Play extends Game {
         "###########.    . .##  o## $@##      #$##  $#    ##     o ###        ###########",
         "############ #     ##. .  $  ##.  # #  ##  @$   ###$  o    ##o     # ###########",
         "###########    $ ..##  # # #### $#     ##  o# o .## #     $##      @ ###########",
-        "########### .$   # ####  @$oo##. .     ###     $#####  #   ##        ###########"
+        "########### .$   # ####  @$oo##. .     ###     $#####  #   ##        ###########",
+        "############ ## #  ##   @  $ ## #   #  ## # .# $ ##     $  ## #  ..  ###########",
+        "############@      ## # $    ## #$.$   ##      ..##   #    ##  ##    ###########",
+        "###########       ### $# @ $ ##        ###  #    ## .. #.$ ##       ############",
+        "############       ###   ##$ ##  $ #   ##  # $$@ ##.  #. ..## #   #  ###########",
+        "###########   #    ## .#  #  ## $#  $  ##   ##.  ## ### $$###  .@.   ###########",
+        "############ #     ## #   #  ##   @#  ###.$# $   ##. $ $#  ## ..  ## ###########",
+        "###########   #  . ##   .$$  ## ## #@$### $   #  ###.   .  ##     #  ###########",
+        "########### .      ## .## #  ### .$ #$###  .$ $ ### $. # @ ###  #    ###########",
+        "###########   #   ### #  $$  ## #..$  .### $$ #  ## .@.#  ###  # #   ###########",
+        "###########    #   ## # . $  ##  . #$$ ## $ #  #.##.$#   # ##@. #   ############",
+        "########### #   #  ##.$ $##  ##.$ .#   ##  #. $ ### #  #$  ### @  .  ###########",
+        "########### ..     #### #$## ## $ #.$  ##   #   @##   #$.$.##   #  # ###########",
+        "############ #    ~## ~~     ## $ ~# $####~~..~  ###$~#   ### @. ~~ ############",
+        "########### . ~~#  ##.  $$  ### ~~~~##### #.#    ##   ~~$@ ## #~ #~# ###########",
+        "###########  #    ~##~~~  # ###@ $ #~# ## ~  #.~.## $  ~$ .##~   ~   ###########",
+        "###########  @  #  ### $ .# ###~..~~ #~###.# $# ~## ~$$~ ~ ##   ~ #~############",
+        "########### . .~# ###    $.~###~ ~ # # ###  #   @###~$$$##~##~~.  ~~ ###########",
+        "############  #   ###  $  @$ ##~# ~##  ##~ #~$~~ ## ~.$~..###~  .~  ############",
+        "###########    @   ###$ $## ###   ~$ #~##.~##~ #.##~~ .~~$~##  . # ~ ###########",
+        "########### #    ~~##.$~  #~~## $$~~$  ### ##  $ ## ..~.  ~## ##@.~#############",
+        "########### #~  ~ ~##     #~####$~##~$ ###@~~~$~.##  #$ $#.##  ... # ###########",
+        "########### ~~~#  @## ~~.$ $.##~#  #$. ##~ ##  $ ##.~$ .# ###~# #  ~############",
+        "########### ~.. ~ ####~#~$  ~## # #~ $###.  ~ $$ ##@$.##~ ~##~# # .  ###########",
+        "###########~  #~. ###.~  ~~$###~$$#~@. ### ~# $# ##~ $#.  ###~ .   # ###########",
+        "########### #      ###o $@o$ ##   #   #### . ### ## .  .$  ##       ############",
+        "###########      # ## $   $ ####     $###  @   o ##.     .###   .  o############",
+        "########### . #   ####   ..  ##   o# $ ###  o    ## # $$   ## #  @   ###########",
+        "############ ## # ###@   #   ##  $ #$..## # $$   ##. #  o  ## # .o   ###########",
+        "###########  . # # ##  $$    #### #..o ##  .   ####   $#$# ##o     @ ###########",
+        "###########  # ##  ## $  $  ###  .#o # ## #   .  ##. # $$  ## @ o# . ###########",
+        "########### . #    ##.  #    ##  .$ .o#### $$ #  ### $o  # ##  #  #@ ###########",
+        "########### ..  . ### @#$#$# ##    .$. ## $o $# ### #    ####   o #  ###########",
+        "############     @ ## #$  $ .##   ## $.##     #$ ###.# # $o##  # .o. ###########",
+        "########### . . #  ###$#$.#  ##  o$$ $ ## #   #  ##    o#  ## .@  .  ###########",
+        "###########   #o   ###  ## .###@.#  $  ##  #$.$$ ## . $ #  ##o # . # ###########",
+        "###########    .   ### o$ .  ##@$$ #   ##  # #. ### ##$$ . ##o# . #  ###########"
     };
-    static final int[] TARGET={3,4,5,6,7,8,9,10,11,4,5,6,7,8,9,10,11,12,4,5,6,7,8,9,10,11,12},DIR={-1,-10,1,10};
+    static final int[] TARGET={3,4,5,6,7,8,9,10,11,4,5,6,7,8,9,10,11,12,4,5,6,7,8,9,10,11,12,
+        12,12,13,13,15,15,15,16,18,18,18,18,12,12,13,13,13,16,18,16,16,16,17,18,12,12,13,13,13,15,17,16,18,18,18,18},DIR={-1,-10,1,10};
+    // 前 27 个编号保留给升级前的未完成对局。
+    int tween,origin,destination,oldPlayer;
     int map,player,portal,pushes,steps,face=2;
     boolean[] boxes=new boolean[80];
     ArrayList<int[]> history=new ArrayList<>();
     public void init(){
         keys="方向键移动";confirm="撤销";repeat=true;
         Calendar day=Calendar.getInstance();
-        room(mode==4?day.get(Calendar.DAY_OF_YEAR)%27:mode<=1?0:(mode-1)*9);
+        room(27+(mode==4?day.get(Calendar.DAY_OF_YEAR)%36:mode<=1?0:(mode-1)*12));
     }
     void room(int id){
-        map=id;portal=steps=pushes=0;history.clear();
+        map=id;portal=steps=pushes=tween=0;history.clear();
         for(int i=0;i<80;i++){
             boxes[i]=at(i)=='$';
             if(at(i)=='@')player=i;
@@ -67,13 +106,16 @@ public final class Play extends Game {
         return at(i)!='.'&&(at(i-1)=='#'||at(i+1)=='#')&&(at(i-10)=='#'||at(i+10)=='#');
     }
     void hud(){
-        status="步数  "+steps;
+        int ready=0,count=0;
+        for(int i=0;i<80;i++)if(boxes[i]){count++;if(at(i)=='.')ready++;}
+        status="就位 "+ready+"/"+count+"   "+steps+" 步";
         detail="推动  "+pushes+" / "+TARGET[map]+(mode==1?" 上限":" 参考");
     }
     public void key(int k){
         if(k==A){
             if(history.isEmpty())return;
             int[] a=history.remove(history.size()-1);
+            oldPlayer=player;origin=a[2];destination=a[1];tween=7;
             player=a[0];steps--;notice=0;
             if(a[1]!=0){boxes[a[2]]=false;boxes[a[1]]=true;pushes--;}
             fx(0);hud();return;
@@ -90,11 +132,13 @@ public final class Play extends Game {
         }else if(at(x)=='o'){
             x=portal-x;if(!clear(x))return;fx(9);
         }else fx(0);
+        oldPlayer=player;origin=b;destination=to;tween=7;
         history.add(new int[]{player,b,to});player=x;steps++;hud();
+        if(b!=0&&stuck(to))msg("箱子卡在墙角  ·  按 OK 撤销");
         if(b==0)return;
         for(int i=0;i<80;i++)if(boxes[i]&&at(i)!='.')return;
         score+=max(100,1500-steps*3-(pushes-TARGET[map])*50);
-        if(level==9||mode==4){note="货物全部送达";end(true);}
+        if(level==(map<27?9:12)||mode==4){note="货物全部送达";end(true);}
         else{level++;room(map+1);msg("全部就位   ·   第 "+level+" 间");fx(8);}
     }
     public void touch(float x,float y,boolean first){
@@ -102,17 +146,15 @@ public final class Play extends Game {
         int cell=(int)((y-16)/76)*10+(int)((x-20)/76);
         for(int k=0;k<4;k++)if(cell-player==DIR[k])key(k);
     }
-    void bear(P p,float x,float y,float r){
-        p.at(x,y,r);
-        for(int d=-1;d<=1;d+=2){
-            p.dot(21*d,-19,12,0x61382b);p.dot(21*d,-19,7,0xf39b6c);
-            p.oval(14*d,23,10,7,0x493028);
+    public void step(){if(tween>0)tween--;}
+    void loader(P p,float x,float y,float scale){
+        p.push(x,y,scale,face*90);
+        for(int s=-1;s<=1;s+=2){
+            p.box(-18,s*20-8,40,16,INK,4);p.rect(-33,s*12-3,20,6,SOFT);
         }
-        p.oval(0,8,24,17,0x337190);p.oval(0,-4,29,24,0x703723);
-        p.oval(0,-6,27,22,0xd48149);p.oval(0,2,14,10,0xffe5af);
-        for(int d=-1;d<=1;d+=2){p.dot(12*d+DX[face]*3,-8,4,INK);p.dot(12*d+DX[face]*3-1,-9,1,W);}
-        p.oval(DX[face]*3,0,5,3,INK);p.box(-20,14,40,6,F,3);
-        p.pop();
+        p.tile(-23,-21,47,39,Y,7);p.box(-15,-15,24,27,INK,5);
+        p.box(-12,-11,11,19,B,3);p.rect(14,-12,5,22,O);
+        p.dot(-20,-13,4,W);p.dot(-20,13,4,W);p.pop();
     }
     void crate(P p,float x,float y,float s,boolean ok){
         int c=ok?0x37bd87:0xe18b38;
@@ -129,24 +171,29 @@ public final class Play extends Game {
             int x=i%10*76+58,y=i/10*76+54;
             char c=at(i);
             if(c=='#'){
-                p.tile(x-37,y-39,74,71,0x326357,7);p.box(x-33,y-35,65,52,0x477c64,6);
-                p.oval(x+15,y-22,9,5,0x78a85e);p.oval(x+4,y-15,6,4,0x6f985b);
+                p.tile(x-37,y-39,74,71,0x344661,5);p.box(x-33,y-35,65,52,0x425973,5);
+                for(int j=-1;j<=1;j++)p.line(x-20,y+j*10-8,x+20,y+j*10-8,4,0x223149);
+                for(int j=-1;j<=1;j+=2)p.dot(x+j*27,y+24,3,SOFT);
             }else{
-                p.box(x-37,y-37,74,74,i%2==i/10%2?0xa67d58:0xb98e66,4);
-                if(c=='.'){p.dot(x,y,30,0x6a412c);p.star(x,y,23+2*sinf(t*.08f),Y);}
+                p.box(x-37,y-37,74,74,i%2==i/10%2?0x182737:0x1b2d43,4);
+                if(c=='.'){p.ring(x,y,30,3,Y,0x3e3740);p.star(x,y,20+2*sinf(t*.08f),Y);}
                 if(c=='~'){p.tile(x-36,y-37,72,69,B,6);p.line(x-28,y+8,x+12,y-29,4,W);p.line(x,y+21,x+29,y-8,3,W);}
                 if(c=='o'){p.ring(x,y,30,6,V,INK);p.star(x,y,17,M);}
-                if(boxes[i]){crate(p,x,y,1,c=='.');if(stuck(i)){p.dot(x+21,y-20,13,0xad1f34);p.text("×",x+21,y-20,19,W);}}
-                if(i==player)bear(p,x,y,1);
             }
         }
+        float f=tween/7f;f*=f;
+        for(int i=0;i<80;i++)if(boxes[i]){
+            float u=i==destination?f:0,x=58+76*(i%10+u*(origin%10-i%10)),y=54+76*(i/10+u*(origin/10-i/10));
+            crate(p,x,y,1,at(i)=='.');
+            if(stuck(i)){p.dot(x+21,y-20,13,0xad1f34);p.text("×",x+21,y-20,19,W);}
+        }
+        if(abs(oldPlayer-player)!=1&&abs(oldPlayer-player)!=10)f=0;
+        loader(p,58+76*(player%10+f*(oldPlayer%10-player%10)),54+76*(player/10+f*(oldPlayer/10-player/10)),1);
     }
     public void cover(P p){
-        p.grad(0x3b7471,0xaed97b);
-        for(int i=0;i<11;i++){p.dot(74*i,140+i*117%136,93,0x1e5443);p.dot(74*i,121+i*117%136,79,0x318151);}
-        for(int i=0;i<5;i++)p.tile(0,295+45*i,725,43,0xad6a43,4);
-        crate(p,596,202,3,false);crate(p,622,342,3,false);
-        bear(p,248,233,5.4f);crate(p,482,326,3.4f,true);
-        p.star(129,96,25,Y);p.star(424,108,40,W);
+        p.grad(0x0c1b34,0x315978);
+        for(int i=0;i<13;i++)p.line(i*72,32,i*72-52,93,23,O);
+        for(int i=0;i<13;i++)p.line(i*72,393,i*72-52,454,23,O);
+        loader(p,266,243,4);crate(p,517,243,3.3f,true);
     }
 }

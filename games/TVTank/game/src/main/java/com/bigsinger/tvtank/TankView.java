@@ -151,7 +151,7 @@ final class TankView extends View {
         lastBack=-1000;
         int delta=(d==0 || d==3)?-1:1;
         if (page==MENU) {
-            if (d%2==0) profile.selected=(profile.selected+5+delta)%5;
+            if (d%2==0) profile.selected=(profile.selected+Game.MODE_COUNT+delta)%Game.MODE_COUNT;
             else speed(delta);
         } else if (page==PAUSE && d%2==1) {
             adjust(PAUSE_OPTIONS[row],delta);
@@ -214,7 +214,7 @@ final class TankView extends View {
             lastBack=-1000;
             if (page==MENU) {
                 int choice=(int)((y-Screen.FIRST)/Screen.STRIDE);
-                if (x>692 && x<1245 && y>=Screen.FIRST && choice<5) {
+                if (x>692 && x<1245 && y>=Screen.FIRST && choice<Game.MODE_COUNT) {
                     profile.selected=choice; performClick();
                 } else if (y>=632) {
                     if (x>972) { speed(1); play(0); invalidate(); }

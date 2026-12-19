@@ -7,18 +7,19 @@ import static org.junit.Assert.*;
 
 public class PlayTest {
     @Test public void allFifteenFortresses(){
-        int[][] proof={{36,0},{20,13},{26,13,30,10},{44,12,26,0},{42,13,22,7},
-                {32,0},{34,0},{30,5},{60,6},{52,8},
-                {22,2},{16,13,8,9},{18,13,8,12},{18,13,22,13},{18,13,14,13,20,13}};
+        int[][] proof={
+            {28,8,99,31,8,99},{58,8,99,16,2,99},{55,10,99,13,12,99},{52,6,99,22,16,99},{25,18,99,52,16,99,43,12,99},
+            {34,2,16},{58,8,52},{64,4,52,28,14,16},{40,18,34},{37,20,16,25,16,16},
+            {16,2,48,40,8,58},{28,20,58,19,20,43},{25,14,33,43,10,58,25,18,58},{43,10,48,22,16,28},{22,14,28,31,18,33,37,14,58}};
         for(int j=0;j<proof.length;j++){
             int l=j%5+1;
             Play g=new Play();g.level=l;g.start(j/5,78);
             int[] moves=proof[j];
-            for(int i=0;i<moves.length;i+=2){
+            for(int i=0;i<moves.length;i+=3){
                 g.angle=moves[i];g.speed=14.3f+(moves[i+1]-7)*.35f;g.key(Game.A);
-                for(int k=0;k<202&&g.result==0&&g.level==l;k++){
-                    if(k==33)g.key(Game.A);
-                    g.tick();
+                for(int k=0;k<360&&g.result==0&&g.level==l;k++){
+                    if(k==moves[i+2])g.key(Game.A);
+                    g.tick();if(g.wait==0&&g.transition==0&&g.shots.isEmpty())break;
                 }
             }
             assertTrue(g.result==1||g.level>l);
@@ -38,6 +39,13 @@ public class PlayTest {
         }
     }
 
+    @Test public void contactHasOneImpulseAndCorrectNormal(){
+        Play g=new Play();g.start(0,3);
+        Play.Piece shot=new Play.Piece(110,90,20,20,3,1),wall=new Play.Piece(126,90,16,80,1,3);
+        shot.vx=11;shot.vy=2;g.collide(shot,wall);assertTrue(shot.vx<0&&shot.vy>0);
+        g.collide(shot,wall);assertEquals(2,wall.hp);
+        shot.x=126;shot.y=42;shot.vy=9;g.collide(shot,wall);assertTrue(shot.vy<0);assertEquals(2,wall.hp);
+    }
     @Test public void gravityAndSplitter(){
         Play g=new Play();g.start(1,3);
         g.key(Game.A);g.tick();g.key(Game.A);g.key(Game.A);assertEquals(3,g.shots.size());

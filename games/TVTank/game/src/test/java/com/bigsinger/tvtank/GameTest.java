@@ -22,7 +22,7 @@ public final class GameTest {
     }
 
     static void reachability() {
-        for(int m=0;m<5;m++) for(int stage=1;stage<=160;stage++) {
+        for(int m=0;m<MODE_COUNT;m++) for(int stage=1;stage<=160;stage++) {
             Battlefield b=new Battlefield(m,stage);
             boolean[] seen=new boolean[W*H];
             seen[W*12+5]=true;
@@ -36,7 +36,7 @@ public final class GameTest {
                 }
                 if (!change) break;
             }
-            check(seen[1] && seen[15] && seen[8],"出生点阻断 "+m+" "+stage);
+            check(seen[1] && seen[15] && (m==TEAM?seen[W+8]:seen[8]),"出生点阻断 "+m+" "+stage);
             if (m==FLAGS) for (int p:FLAG_CELLS) check(seen[p],"旗帜阻断 "+stage);
         }
     }
@@ -72,8 +72,29 @@ public final class GameTest {
         g=empty(DUEL);
         for(int i=0;i<3;i++) shoot(g,RIVAL);
         check(g.rounds==3 && g.state==CLEARED,"对决三胜");
-        g=empty(BOSS); shoot(g,TITAN);
-        check(g.state==CLEARED && g.score==2000,"巨炮过关");
+        g=new Game(BOSS,1,33);
+        check(g.foes.size()==2&&g.foes.get(1).kind==TITAN,"双车出生");
+        g.player.shield=9000;
+        for(int i=0;i<2800;i++)g.step(-1,true);
+        check(g.state==ACTIVE&&g.foes.size()>0,"原地连射不能过关");
+        for(Tank f:g.foes)check(f.kind==TITAN,"不能出现护卫");
+        g=empty(BOSS);g.freeze=500;
+        g.foes.add(new Tank(TITAN,8,11,1));g.foes.add(new Tank(TITAN,5,11,1));
+        for(int i=0;i<80;i++)g.step(-1,true);
+        check(g.foes.get(0).hp==1,"正面挡炮");
+        g.foes.get(0).dir=1;
+        for(int i=0;i<40;i++)g.step(-1,true);
+        check(g.state==ACTIVE&&g.foes.size()==1,"第一辆不能结算");
+        g.player.x=5;g.foes.get(0).dir=0;
+        for(int i=0;i<40;i++)g.step(-1,true);
+        check(g.state==CLEARED&&g.score==3500,"侧后击破两车");
+        g=empty(TEAM);g.freeze=4400;
+        for(int i=0;i<1750;i++)g.step(-1,false);
+        check(g.ally!=null&&g.ally.travel>0&&g.forts[0]+g.forts[1]<6,"队友会拆塔");
+        check(g.forts[2]==4,"僚车不能代打总部");
+        g.player.x=8;
+        for(int i=0;i<1900&&g.state==ACTIVE;i++)g.step(-1,true);
+        check(g.state==CLEARED,"联手破阵");
         g=empty(RUSH); shoot(g,SCOUT); shoot(g,SCOUT);
         check(g.score==300 && g.remaining>5400 && g.chain==2,"连击奖励");
         g.remaining=1; g.step(-1,false);
@@ -117,7 +138,7 @@ public final class GameTest {
         check(phone.automatic() && phone.game().shells.size()==1,"无按键的首局也会自动开火");
         Profile noPreference=(Profile)new ObjectInputStream(new ByteArrayInputStream(serialize(phone))).readObject();
         check(noPreference.automatic(),"未设置开火偏好的快照默认连发");
-        for (int mode=0;mode<5;mode++) {
+        for (int mode=0;mode<MODE_COUNT;mode++) {
             Profile p=new Profile(); p.selected=mode; p.open(false);
             check(p.automatic(),"各模式默认自动开火");
             Game reference=new Game(mode,p.speed,p.game().id);
@@ -133,7 +154,7 @@ public final class GameTest {
             p.toggleFire();
             p.menu();
             Profile loaded=(Profile)new ObjectInputStream(new ByteArrayInputStream(serialize(p))).readObject();
-            loaded.selected=(mode+1)%5;
+            loaded.selected=(mode+1)%MODE_COUNT;
             loaded.open(false);
             loaded.step(0,false);
             check(!loaded.automatic() && loaded.game().shells.isEmpty(),"跨模式与重启保留手动设置");
@@ -155,7 +176,7 @@ public final class GameTest {
         check(p.total==1200 && p.game().score==500 && p.top[0].mode==FLAGS,"跨模式");
         p.game().score=800; p.update(); p.open(true);
         check(p.total==1500 && p.game().score==0 && p.top[0].score==800 && p.top[2]==null,"重开");
-        for(int m=0;m<5;m++) {
+        for(int m=0;m<MODE_COUNT;m++) {
             p.selected=m; p.open(true);
             for(int i=0;i<132;i++) p.game().step(i<25?0:1,i%8==0);
             p.update();
@@ -170,7 +191,7 @@ public final class GameTest {
 
     static void stress() {
         Random r=new Random(321);
-        for(int speed=0;speed<3;speed++) for(int m=0;m<5;m++) {
+        for(int speed=0;speed<3;speed++) for(int m=0;m<MODE_COUNT;m++) {
             Game g=new Game(m,speed,r.nextLong());
             g.level=10000;
             for(int kind=SCOUT;kind<=TITAN;kind++)
@@ -191,7 +212,13 @@ public final class GameTest {
     public void regression() throws Exception { main(new String[0]); }
 
     public static void main(String[] args) throws Exception {
+        Profile legacy=new Profile();
+        legacy.slots=new Game[5];legacy.total=7200;legacy.slots[BOSS]=new Game(BOSS,1,72);
+        legacy.slots[BOSS].twins=false;legacy.slots[BOSS].foes.remove(1);
+        legacy.slots[BOSS].foes.add(new Tank(SCOUT,1,0,1));
+        Profile migrated=(Profile)new ObjectInputStream(new ByteArrayInputStream(serialize(legacy))).readObject();
+        check(migrated.slots.length==6&&migrated.total==7200&&migrated.slots[BOSS].foes.get(1).kind==TITAN,"旧档迁移");
         reachability(); outcomes(); powerups(); fireSettings(); scores(); stress();
-        System.out.println("OK: 800 maps, objectives, pickups, auto/manual fire, snapshots, scores, 300000 simulation steps");
+        System.out.println("OK: 960 maps, objectives, pickups, auto/manual fire, snapshots, scores, 360000 simulation steps");
     }
 }

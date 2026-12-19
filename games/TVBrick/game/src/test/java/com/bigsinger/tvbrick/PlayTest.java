@@ -32,6 +32,7 @@ public class PlayTest {
         Play.Ball b=new Play.Ball(452,561,0,1);g.travel(b);
         assertTrue(b.v>0&&b.w<0);
         int old=g.remaining;g.smash(2,false);assertTrue(g.remaining<old-1);
-        g.level=1000;assertTrue(g.speed()<=9);
+        g.level=1000;assertTrue(g.speed()<=6.35f);
+        g.held=Game.L;float oldBar=g.bar;g.tick();assertEquals(12f,oldBar-g.bar,.01f);
     }
 }

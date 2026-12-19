@@ -55,6 +55,17 @@ final class Battlefield implements Serializable {
             if (mode == Game.GUARD) for (int p : WALL) land[p] = BRICK;
         }
         if (mode == Game.FLAGS) for (int p : Game.FLAG_CELLS) land[p] = ROAD;
+        if (mode==Game.BOSS) {
+            for (int y=0;y<=3;y++) for (int x=0;x<W;x++) land[y*W+x]=ROAD;
+            for (int y=4;y<H;y++) for (int x:new int[]{3,4,12,13}) land[y*W+x]=ROAD;
+        }
+        if (mode==Game.TEAM) {
+            for (int y=0;y<4;y++) for (int x=0;x<W;x++) land[y*W+x]=ROAD;
+            for (int x=0;x<W;x++) land[4*W+x]=(x==0||x==16)?ROAD:x%4==2?STEEL:BRICK;
+            for (int y=5;y<12;y++) for(int x:new int[]{3,8,13})
+                land[y*W+x]=y==7?BRICK:ROAD;
+            for (int p:Game.FORTS) land[p]=CORE;
+        }
         Arrays.fill(bricks, 15);
     }
 

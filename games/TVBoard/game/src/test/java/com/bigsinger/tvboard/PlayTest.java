@@ -1,40 +1,66 @@
 package com.bigsinger.tvboard;
 
 import com.bigsinger.arcade.Game;
-import java.util.Arrays;
 import org.junit.Test;
+import java.util.Arrays;
 import static org.junit.Assert.*;
 
 public class PlayTest {
-    @Test public void resumeAndReplay() throws Exception {
-        for(int m=0;m<new Play().modes.length;m++){
-            Play p=new Play();p.start(m,19);
-            for(int i=0;i<180;i++)p.tick();
-            Play q=(Play)Game.read(p.snapshot(),Play.class);
-            assertEquals(-1,q.held);
-            for(int i=0;i<640 && p.result==0;i++){
-                if(i%19==0){int k=(i/19*7+m)%5;p.key(k);q.key(k);}
-                p.tick();q.tick();
+    @Test public void legalOpenings(){
+        for(boolean east:new boolean[]{false,true}){
+            Royal r=new Royal(east);int[] a=r.open(),list=new int[256];
+            int n=r.moves(a,1,list),total=0;
+            assertEquals(east?44:20,n);
+            for(int j=0;j<n;j++){
+                int[] b=r.moved(a,list[j]/128,list[j]%128,2);
+                assertFalse(r.check(b,1));total+=r.moves(b,-1,new int[256]);
             }
-            assertArrayEquals(p.snapshot(),q.snapshot());
+            assertEquals(east?1920:400,total);
         }
     }
-
-    @Test public void reversi(){
-        Play g=new Play();g.start(1,1);assertEquals(1,g.flips(19,1,false));
-        g.key(Game.A);assertEquals(4,g.stones(1));
+    @Test public void castlingAndEnPassantAndPromotion(){
+        Royal r=new Royal(false);int[] a=r.open();
+        a[61]=a[62]=0;
+        assertTrue(r.legal(a,60,62,1));assertEquals(3,r.moved(a,60,62,2)[61]);
+        a[53]=-3;assertFalse(r.legal(a,60,62,1));
+        a=r.open();a=r.moved(a,52,36,2);a=r.moved(a,8,16,2);a=r.moved(a,36,28,2);a=r.moved(a,11,27,2);
+        assertTrue(r.legal(a,28,19,1));assertEquals(0,r.moved(a,28,19,2)[27]);
+        a[8]=6;a[0]=0;assertEquals(5,r.moved(a,8,0,5)[0]);
     }
-    @Test public void tactical(){
-        Play p=new Play();p.start(2,9);
-        for(int i=0;i<4;i++)p.board[4*13+i]=1;
-        assertEquals(56,p.best(2));
+    @Test public void mateAndPin(){
+        Play p=new Play();p.start(0,2026);p.key(4);
+        p.royalMove(53,45,2);p.royalMove(12,28,2);p.royalMove(54,38,2);p.royalMove(3,39,2);
+        assertEquals(2,p.winner);p.key(0);assertEquals(3,p.review);p.key(4);assertEquals(-1,p.result);
+        Royal x=new Royal(true);int[] b=x.open();
+        b[40]=0;b[31]=b[58]=0;assertTrue(x.check(b,1));b[40]=3;assertFalse(x.legal(b,40,41,1));
+        b[73]=6;assertFalse(x.legal(b,82,65,1));assertTrue(x.legal(b,64,1,1));
     }
-    @Test public void fullMatches(){
-        for(int mode=3;mode<=5;mode++){
-            Play p=new Play();p.start(mode,1);
-            for(int i=0;i<170&&p.winner<0;i++)p.play(p.best(p.turn));
-            assertTrue(p.winner>=0);int[] b=p.board.clone();
-            p.key(Game.L);p.key(Game.R);assertArrayEquals(b,p.board);
+    @Test public void koSelfCaptureAndArea(){
+        Territory g=new Territory();int[] b=new int[81];
+        for(int i:new int[]{10,18,20,28})b[i]=2;
+        assertNull(g.place(b,19,1,null));b[19]=1;
+        int[] after=g.place(b,20,1,null);assertNull(after);
+        b[19]=2;b[10]=b[18]=b[28]=1;b[20]=0;b[11]=b[21]=b[29]=2;
+        after=g.place(b,20,1,null);assertNotNull(after);assertEquals(0,after[19]);
+        assertNull(g.place(after,19,2,b));
+        Arrays.fill(b,1);b[10]=0;assertEquals(81,g.score(b));
+    }
+    @Test public void starAndFlight(){
+        int n=0;for(boolean v:Star.VALID)if(v)n++;assertEquals(121,n);
+        int[] b=Star.open();b[210]=1;b[212]=2;b[216]=1;assertTrue(Star.reach(b,210)[218]);
+        b[124]=1;assertFalse(Star.reach(b,124)[126]);assertFalse(Star.reach(b,124)[100]);
+        assertEquals(0,Flight.advance(-1,6));assertEquals(28,Flight.advance(11,5));assertEquals(53,Flight.advance(54,5));
+        b=Flight.open();b[0]=26;b[4]=1;assertEquals(-1,Flight.move(b,0,1)[4]);
+    }
+    @Test public void everyDifficultyCanPlayAndRestore() throws Exception {
+        for(int m=0;m<7;m++)for(int d=0;d<5;d++){
+            Play p=new Play();p.start(m,17);p.difficulty=d;p.key(4);p.key(4);
+            if(m==0||m==3){p.key(1);p.key(4);}
+            if(m==6||m==5&&p.skip==0)p.key(4);
+            Play q=(Play)Game.read(p.snapshot(),Play.class);q.restored();
+            for(int i=0;i<220;i++){p.tick();q.tick();}
+            assertArrayEquals(p.snapshot(),q.snapshot());
+            assertTrue("mode "+m,p.count>=2||m==5);
         }
     }
 }

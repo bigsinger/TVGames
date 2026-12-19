@@ -25,7 +25,7 @@ public final class Play extends Game {
     float bar=400,aim=.26f;
     int width(){return wide>0?198:138;}
     float boss(){return 400+253*sinf(t*.021f);}
-    float speed(){return min(9,5.9f+level*.45f);}
+    float speed(){return min(6.35f,4.52f+level*.31f);}
     public void init(){
         keys="左右移动 · 上下调角";confirm="发球";layout();
     }
@@ -52,7 +52,7 @@ public final class Play extends Game {
         bar=clip(u,r+10,790-r);
     }
     public void key(int k){
-        if(k==L||k==R)move(bar+30*DX[k]);
+        if(k==L||k==R)move(bar+34*DX[k]);
         if(k==U||k==D)aim=clip(aim+DY[k]*.13f,-1.05f,1.05f);
         if(k==A&&balls.isEmpty()){
             for(int i=0;i<(mode==2?3:1);i++){
@@ -104,7 +104,7 @@ public final class Play extends Game {
     }
     public void step(){
         if(wide>0)wide--;if(cool>0)cool--;
-        if(held==L||held==R)move(bar+DX[held]*9);
+        if(held==L||held==R)move(bar+DX[held]*12);
         for(int i=balls.size()-1;i>=0&&result==0;i--){
             Ball b=balls.get(i);travel(b);
             if(b.y>655){

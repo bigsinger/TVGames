@@ -10,7 +10,8 @@ final class Pilot {
 
     void act(Game g,Tank t) {
         t.tick();
-        if (t.shield>0) return;
+        if (t.shield>0 && t.kind!=ALLY) return;
+        if (t.vent>0) {t.vent--;return;}
         if (t.burst>0) {
             if (--t.burst==0) g.fire(t);
             return;
@@ -39,6 +40,22 @@ final class Pilot {
         boolean huntBase=g.mode==GUARD && t.kind!=FAST && (t.kind==HEAVY || g.choose(3)==0);
         int x=Math.round(t.x), y=Math.round(t.y);
         int tx=huntBase ? 8 : Math.round(g.player.x), ty=huntBase ? 12 : Math.round(g.player.y);
+        if(t.kind==ALLY){
+            int fort=FORTS[g.objective];
+            tx=fort%W;ty=fort/W;
+            // 先突破随机分配的侧翼，遇敌拦截。两塔倒下后掩护玩家攻击总部。
+            boolean cover=g.forts[0]+g.forts[1]==0;
+            float best=cover?100:4.5f;
+            for(Tank enemy:g.foes){
+                float distance=Math.abs(x-enemy.x)+Math.abs(y-enemy.y);
+                if(distance<best&&(cover||Math.round(enemy.x)==x||Math.round(enemy.y)==y)){
+                    tx=Math.round(enemy.x);ty=Math.round(enemy.y);best=distance;
+                }
+            }
+            if(cover&&g.foes.isEmpty()){tx=6;ty=2;}
+        }else if(g.ally!=null&&Math.abs(x-g.ally.x)+Math.abs(y-g.ally.y)<Math.abs(x-tx)+Math.abs(y-ty)){
+            tx=Math.round(g.ally.x);ty=Math.round(g.ally.y);
+        }
         t.plan=TRACK;
         if (rival) {
             int dodge=dodge(g,t);
@@ -53,6 +70,9 @@ final class Pilot {
             }
         }
         boolean lined=tx==x || ty==y;
+        if (t.kind==TITAN && !lined && t.cooldown==0 && (Math.abs(tx-x)==1||Math.abs(ty-y)==1)) {
+            t.dir=Math.abs(tx-x)==1?(ty>y?2:0):(tx>x?1:3);t.plan=AIM;t.burst=32;return;
+        }
         if (lined && t.cooldown==0) {
             t.dir=tx==x ? (ty>y?2:0) : (tx>x?1:3);
             t.plan=AIM;

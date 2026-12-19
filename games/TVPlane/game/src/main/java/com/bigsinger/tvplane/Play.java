@@ -39,7 +39,7 @@ public final class Play extends Game {
     public void key(int k){
         if(k==A){
             if(energy<480)return;
-            energy=0;shield=120;fx(8);
+            energy=0;shield=75;fx(8);
             for(int i=shots.size()-1;i>=0;i--)if(shots.get(i).type==1)shots.remove(i);
         }else{
             drag=false;x=clip(x+DX[k]*22,28,772);y=clip(y+DY[k]*22,50,605);
@@ -51,7 +51,7 @@ public final class Play extends Game {
     void spawn(){
         boss=mode==2||wave>=(mode==0?4:6);
         if(boss){
-            bossHp=40+min(5,level)*16;
+            bossHp=61+min(5,level)*21;
             enemies.add(new Unit(400,-70,0,0,3,bossHp));
             msg("警报   /   敌方旗舰接近");fx(8);
         }else{
@@ -108,9 +108,8 @@ public final class Play extends Game {
         x=clip(x,28,772);y=clip(y,50,605);
         if(enemies.isEmpty()&&--delay<=0){spawn();delay=32;}
         if(t%10==1){
-            for(int i=1-power;i<power;i++){
-                shots.add(new Unit(x+i*9,y-30,i*.76f,-10,0,0));
-            }
+            for(int wing=-1;wing<=1;wing+=2)for(int i=0;i<power;i++)
+                shots.add(new Unit(x+wing*(12+i*9),y-26+i*5,wing*i*.83f,-10,0,0));
             if(t%30==1)fx(1);
         }
         for(int i=enemies.size()-1;i>=0;i--){
@@ -190,8 +189,62 @@ public final class Play extends Game {
             p.pop();
         }
     }
+    void clouds(P p){
+        for(int i=0;i<9;i++){
+            float u=(i*263+40)%896-50,v=(t*.56f+i*177)%950-136;
+            for(int j=0;j<5;j++){
+                int r=16+(i*13+j*31)%25;
+                float x=u+j*32,y=v-7*sinf(i+j);
+                p.oval(x,y+7,r*1.35f,r*.68f,0x508eb2);
+                p.oval(x,y,r*1.35f,r*.68f,j%2==0?0x9bcce2:0x83c0de);
+            }
+        }
+    }
+    void harbor(P p){
+        p.grad(0x111340,0x283572);
+        for(int i=0;i<100;i++){
+            float x=i*149%800,y=(i*379+t*.65f)%650;
+            p.line(x,y,x+3+i%17,y,1.7f,0x3f5085);
+        }
+        for(int k=0;k<2;k++)for(int i=0;i<13;i++){
+            float x=k==0?0:800,y=(i*65+t*1.12f)%845-87;
+            p.push(x,y,k==0?1:-1,0);
+            p.box(0,0,42+i*37%85,59,0x111731,3);
+            for(int j=0;j<5;j++){
+                int w=39+i*37%85;
+                p.rect((j*29+i*13)%w,6+j*10,9,3,(i+j)%3==0?0x9163be:0xcb925e);
+            }
+            p.pop();
+        }
+        float v=(t*.87f)%920-130;
+        p.rect(0,v,800,34,0x26305b);
+        for(int i=0;i<30;i++){p.rect(27*i,v+15,12,3,0x5e639b);p.dot(27*i,v,3,0xffb566);}
+        p.dot(643,105,49,0x707dba);p.dot(657,92,46,0x1b2253);
+    }
+    void orbit(P p){
+        p.grad(0x090e28,0x332155);
+        float x=160+48*cosf(t*.0018f),y=201+sinf(t*.0023f)*47;
+        p.push(x,y,1,-23);
+        p.oval(0,0,216,44,0x74578d);p.oval(0,0,199,34,0x171633);
+        for(int i=0;i<20;i++)p.dot(i*1.4f,-i*1.1f,119-i*2.3f,
+                mix(i==0?0x9f82d7:0x332565,0x765397,i/20f));
+        for(int i=-208;i<=208;i+=3){
+            float h=42*(float)sqrt(max(0,1-i*i/43264f));
+            p.line(i,h,i+3,h,7,0xb78299);
+        }
+        p.pop();
+        for(int i=0;i<136;i++){
+            float a=i*277%799,v=(i*319+t*(.34f+i%3*.44f))%662;
+            if(i%17==0)p.star(a,v,4,0xbfc0f5);else p.dot(a,v,1+i%3*.44f,0x6984b4);
+        }
+        for(int j=0;j<3;j++){
+            float u=626+j*44,v=(j*389+t*.63f)%788-84;
+            p.dot(u,v,21+j*6,0x41354e);p.dot(u+4,v-6,19+j*6,0x725a79);
+            p.dot(u-6,v,8,0x57475b);p.dot(u+11,v-11,5,0x4d3758);
+        }
+    }
     public void paint(P p){
-        sea(p,t);
+        if(mode==0){sea(p,t);clouds(p);}else if(mode==1)harbor(p);else orbit(p);
         for(Unit e:enemies){
             int c=e.flash>0?W:e.type==1?V:e.type==2?O:F;
             if(e.type==3){

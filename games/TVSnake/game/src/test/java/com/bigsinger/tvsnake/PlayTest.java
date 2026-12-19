@@ -31,4 +31,16 @@ public class PlayTest {
             for(char c:path.toCharArray())p.key("lurd".indexOf(c));
         assertEquals(1,p.result);
     }
+    @Test public void simultaneousStartAndGuard(){
+        for(int seed=1;seed<=96;seed++){
+            Play g=new Play();g.start(3,seed);
+            for(int t=0;t<300;t++)g.tick();
+            assertEquals(0,g.turns);
+            g.key(Game.R);
+            for(int t=0;t<220;t++)g.tick();
+            assertEquals(0,g.result);assertTrue(g.ate>0&&g.enemy>0);
+            for(int t=0;t<90;t++)g.tick();
+            assertTrue(g.ready);assertEquals(0,g.result);
+        }
+    }
 }

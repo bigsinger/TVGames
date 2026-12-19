@@ -20,6 +20,17 @@ public final class Play extends Game {
     float lead,limit;
     int n,aim,color1,color2,ammo,flight,chain,sign=1,blink;
     float bx,by;
+    float[] fromX=new float[72],fromY=new float[72],burstX=new float[72],burstY=new float[72];
+    int[] burstColor=new int[72],delay=new int[72];
+    int cleared,slide,freeze,streak,lastPop;
+    boolean pending;
+    public void restored(){
+        repeat=true;
+        if(fromX==null){
+            fromX=new float[72];fromY=new float[72];burstX=new float[72];burstY=new float[72];
+            burstColor=new int[72];delay=new int[72];
+        }
+    }
     public void init(){repeat=true;keys="左右选珠 · 上换侧";confirm="发射";load();}
     @Override public void hold(int k){
         if((k!=L&&k!=R)||flight>0||n<2)return;
@@ -30,16 +41,23 @@ public final class Play extends Game {
     }
     void load(){
         for(int i=0;i<=900;i++){
-            float a=2.15f+i*5.2f/900;
-            float r=1+.075f*sinf(a*(level+1)+level);
-            pathX[i]=400+329*r*cosf(a);pathY[i]=310+242*r*sinf(a);
+            float a=2.08f+i*5.32f/900;
+            if(mode==1)a=(float)PI-a;
+            float r=1+.112f*sinf(a*(level%4+2)+level)+.033f*cosf(6*a);
+            pathX[i]=400+312*r*cosf(a);pathY[i]=313+238*r*sinf(a);
             if(i>0)s[i]=s[i-1]+dist(pathX[i],pathY[i],pathX[i-1],pathY[i-1]);
         }
         limit=s[900];n=12+level*2;lead=GAP*n;aim=n/2;ammo=n+10;
         for(int j=0;j<n;j++){
             do{balls[j]=rand(level>2?5:4);}while(j>1&&balls[j]==balls[j-1]&&balls[j]==balls[j-2]);
         }
-        color1=balls[aim];color2=balls[0];hud();
+        // 新手第一发演示同色三连，保持两边异色，初盘本身不能已经三连。
+        if(level==1){
+            int c=balls[aim];
+            while(c==balls[aim-1]||c==balls[aim+2])c=(c+1)%4;
+            balls[aim]=balls[aim+1]=c;
+        }
+        slide=freeze=streak=0;pending=false;color1=balls[aim];color2=balls[0];hud();
     }
     void hud(){status="珠链  "+n+"  颗";detail=mode==1?"剩余 "+ammo+" 发":"距出口 "+(int)((limit-lead)/GAP)+" 格";}
     int pos(float i){
@@ -53,7 +71,10 @@ public final class Play extends Game {
         if(k==L||k==R)aim=(aim+n+DX[k])%n;
         if(k==U)sign=-sign;
         if(k==D){int tmp=color1;color1=color2;color2=tmp;}
-        if(k==A){flight=15;ammo--;fx(1);}else fx(0);
+        if(k==A){
+            if(slide>0){pending=true;return;}
+            flight=15;ammo--;fx(1);
+        }else fx(0);
     }
     public void touch(float x,float y,boolean first){
         if(!first||flight!=0)return;
@@ -69,6 +90,13 @@ public final class Play extends Game {
     boolean has(int color){for(int i=0;i<n;i++)if(balls[i]==color)return true;return false;}
     void insert(){
         int k=aim+(sign>0?1:0);
+        for(int i=0;i<n;i++){
+            int j=pos(i),z=i<k?i:i+1;
+            fromX[z]=pathX[j];fromY[z]=pathY[j];
+        }
+        int contact=pos(aim+sign*.5f);
+        fromX[k]=pathX[contact];fromY[k]=pathY[contact];
+        cleared=0;slide=13;
         System.arraycopy(balls,k,balls,k+1,n-k);balls[k]=color1;n++;lead+=GAP;
         chain=0;
         while(k>=0&&k<n){
@@ -77,7 +105,13 @@ public final class Play extends Game {
             while(b+1<n&&balls[b+1]==balls[k])b++;
             int count=b-a+1;
             if(count<3)break;
-            int j=pos(k);bx=pathX[j];by=pathY[j];blink=25;
+            for(int i=a;i<=b;i++){
+                burstX[cleared]=fromX[i];burstY[cleared]=fromY[i];
+                burstColor[cleared]=balls[i];delay[cleared++]=min(chain,3)*5;
+            }
+            blink=36;
+            System.arraycopy(fromX,b+1,fromX,a,n-b-1);
+            System.arraycopy(fromY,b+1,fromY,a,n-b-1);
             score+=count*45*++chain;
             System.arraycopy(balls,b+1,balls,a,n-b-1);n-=count;
             lead=max(n*GAP,lead-count*GAP-(mode==2?62:19));
@@ -85,8 +119,16 @@ public final class Play extends Game {
             if(k==0||k>=n||balls[k-1]!=balls[k])break;
         }
         aim=Math.max(0,Math.min(n-1,k));
+        if(chain>0){
+            streak=t-lastPop<=245?streak+1:1;lastPop=t;
+            if(streak>=3||chain>=2){
+                freeze=165;streak=0;score+=220;
+                if(mode==1){ammo+=2;msg("星光补给  +2 发");}
+                else msg("冰封轨道  ·  追加 220 分");
+            }
+        }else streak=0;
         fx(chain>1?8:chain==1?4:5);
-        if(chain>1)msg("连锁回退   × "+chain);
+        if(chain>1)msg("连锁回退 × "+chain+(mode==1?"   +2 发":"   ·   冰封"));
         if(n==0){
             score+=500;
             if(level==5){note="月轮已点亮";end(true);}
@@ -97,8 +139,10 @@ public final class Play extends Game {
         }
     }
     public void step(){
-        if(blink>0)blink--;
-        if(mode!=1)lead+=min(.45f,.21f+level*.032f)*(mode==2?1+.71f*sinf(t*.035f):1);
+        if(blink>0&&--blink==29&&chain>1)fx(8);
+        if(slide>0&&--slide==0&&pending){pending=false;key(A);}
+        if(freeze>0)freeze--;
+        else if(mode!=1)lead+=min(.45f,.21f+level*.032f)*(mode==2?1+.71f*sinf(t*.035f):1);
         if(flight>0&&--flight==0)insert();
         if(lead>=limit){note="珠链抵达出口";end(false);}
         hud();
@@ -108,11 +152,12 @@ public final class Play extends Game {
         p.text(new String[]{"◆","●","★","▲","✚"}[i],x,y+r*.1f,r*.82f,0x202345);
     }
     void sky(P p){
-        p.grad(0x19163c,0x103c51);
+        p.grad(mode==1?0x1e1636:0x100f29,mode==1?0x652c49:mode==2?0x14356e:0x103c51);
         for(int j=0;j<85;j++)p.dot(j*197%797,j*79%636,1+j%2,0x46637d);
         for(int i=0;i<24;i++){
-            p.push(400,310,1,i*15);
-            p.poly(0x243650,-9,-101,0,-173,9,-101,0,-80);
+            p.push(400,310,1,i*15+t*.09f);
+            p.poly(mode==1?0x6b3a58:0x243650,-9,-101,0,-173,9,-101,0,-80);
+            p.dot(0,-145,2.5f,0x7391ab);
             p.pop();
         }
     }
@@ -126,23 +171,48 @@ public final class Play extends Game {
     }
     public void paint(P p){
         sky(p);
-        for(int j=0;j<3;j++)for(int i=0;i<900;i+=6)
-            p.line(pathX[i],pathY[i],pathX[i+6],pathY[i+6],50-4*j,j==0?0x855130:j==1?Y:INK);
+        for(int j=0;j<3;j++)for(int i=0;i<900;i+=9)
+            p.line(pathX[i],pathY[i],pathX[i+9],pathY[i+9],53-5*j,j==0?0x613852:j==1?(freeze>0?B:Y):INK);
+        for(int i=t/3%36;i<900;i+=36)p.dot(pathX[i],pathY[i],3,freeze>0?M:0x925d43);
         p.ring(pathX[900],pathY[900],32,6,F,0x590f37);p.text("!",pathX[900],pathY[900],31,W);
-        int mid=pos(aim),to=pos(aim+sign*.5f);
+        int to=pos(aim+sign*.5f);
         float a=pathX[to],b=pathY[to];
         for(int j=0;j<21;j++){
             float u=j/21f;p.dot(400+(a-400)*u,300+(b-300)*u,2.4f,W);
         }
         for(int i=0;i<n;i++){
             int j=pos(i);
-            if(i==aim)p.dot(pathX[j],pathY[j],25+2*sinf(t*.15f),W);
-            gem(p,pathX[j],pathY[j],18,balls[i]);
+            float f=slide/13f;f=f*f*(3-2*f);
+            float u=pathX[j]+(fromX[i]-pathX[j])*f,v=pathY[j]+(fromY[i]-pathY[j])*f;
+            if(i==aim)p.dot(u,v,25+2*sinf(t*.15f),W);
+            gem(p,u,v,18,balls[i]);
+        }
+        int split=aim+(sign>0?1:0),run=1;
+        for(int i=split;i<n&&balls[i]==color1;i++)run++;
+        for(int i=split-1;i>=0&&balls[i]==color1;i--)run++;
+        if(run>=3&&flight==0&&slide==0){
+            p.ring(a,b,14+2*sinf(t*.14f),3,M,INK);
+            p.text("可消除 × "+run,400,505,21,M);
         }
         p.ring(a,b,8,2,INK,Y);center(p);
-        if(flight>0)gem(p,a+(400-a)*flight/15,b+(300-b)*flight/15,16,color1);
-        if(blink>0)for(int j=0;j<10;j++)p.star(bx+(25-blink)*3*cosf(j*2.4f),by+(25-blink)*3*sinf(j*2.4f),blink*.31f,Y);
-        p.text("↓ 交换备用珠",400,452,19,W);
+        if(flight>0){
+            for(int j=5;j>=0;j--){
+                float v=min(1,(flight+j)/15f);
+                p.dot(a+(400-a)*v,b+(300-b)*v,13-j*2,COLORS[color1]);
+            }
+            gem(p,a+(400-a)*flight/15,b+(300-b)*flight/15,16,color1);
+        }
+        if(blink>0)for(int i=0;i<cleared;i++){
+            int age=36-blink-delay[i];float u=burstX[i],v=burstY[i];
+            if(age<0){gem(p,u,v,18,burstColor[i]);continue;}
+            if(age<9)p.star(u,v,32-3*age,W);
+            if(age<21)for(int j=0;j<7;j++){
+                float angle=j*.8976f+i;
+                p.dot(u+age*3*cosf(angle),v+age*3*sinf(angle)+age*age*.063f,(21-age)*.26f,COLORS[burstColor[i]]);
+            }
+        }
+        for(int i=0;i<3;i++)p.dot(380+20*i,187,6,i<streak?Y:0x66718c);
+        p.text(freeze>0&&mode!=1?"冰封 "+clock(freeze):"↓ 交换备用珠",400,450,19,W);
     }
     public void cover(P p){
         sky(p);

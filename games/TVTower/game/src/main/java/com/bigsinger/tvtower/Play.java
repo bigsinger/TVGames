@@ -6,7 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
-    @Override public int instrument(){return WOOD;}
+    @Override public int instrument(){return BLADE;}
     private static final long serialVersionUID=1;
     public Play(){
         super("魔塔 · 守灯人","潮汐档案",Y,
@@ -48,74 +48,131 @@ public final class Play extends Game {
     int player,hp=180,atk=10,def=4,gold,keysHeld,cores,pages,enemy=-1;
     boolean found;
     ArrayList<int[]> undo=new ArrayList<>();
-    public void init(){repeat=true;keys="方向键探索";if(mode==2)hp=195;floor();}
+    char[][] floors=new char[12][];
+    int firstFloor=1,forge,selection,oldPlayer,stepTime,effect,anim,damage,origin,climb;
+    boolean shopping;
+    static final String[] OFFERS={"星铁剑   攻 +2","石纹盾   防 +2","暖汤   生命 +54","离开工坊"};
+    public void init(){repeat=true;keys="方向键探索";if(mode==2)hp=205;floor();}
+    @Override public void restored(){
+        if(floors==null){floors=new char[12][];firstFloor=level;floors[level-1]=cells;}
+        hud();
+    }
     void floor(){
-        undo.clear();cells=MAP[level-1].toCharArray();
-        player=100;cells[100]='.';found=false;enemy=-1;hud();
+        if(floors[level-1]==null){
+            floors[level-1]=MAP[level-1].toCharArray();floors[level-1][100]='.';
+        }
+        cells=floors[level-1];player=100;found=!new String(cells).contains("?");
+        enemy=-1;stepTime=anim=0;hud();
     }
     int rank(int cell){return cells[cell]=='B'?3:cells[cell]=='h'?2:cells[cell]=='m'?1:0;}
-    int health(int i){return new int[]{14,22,30,54}[rank(i)]+(level-1)*(rank(i)==3?4:2);}
-    int power(int i){return new int[]{7,9,11,15}[rank(i)]+level-1+(mode==2?1:0);}
-    int armor(int i){return level-1+new int[]{0,2,3,5}[rank(i)];}
+    static final int[] HEALTH={16,25,36,60},POWER={8,10,13,17},ARMOR={0,2,4,6};
+    int health(int i){return HEALTH[rank(i)]+(level-1)*(rank(i)==3?8:3);}
+    int power(int i){return POWER[rank(i)]+(level-1)*2+(mode==2&&rank(i)==3?1:0)-level/6;}
+    int armor(int i){return (level-1)*2+ARMOR[rank(i)];}
     int cost(int i){
         int damage=atk-armor(i);
-        return damage<=0?9999:(health(i)-1)/damage*max(0,power(i)-def);
+        if(damage<=0)return 9999;
+        int hits=(health(i)-1)/damage;
+        // 幻影在每轮反击时穿透部分防御，守卫先手一次。
+        int r=rank(i),injury=max(0,power(i)-(r==2?def*3/4:def));
+        return (hits+(r==3?1:0))*injury;
     }
     void hud(){
         status="生命  "+hp+" / 240";detail="攻击 "+atk+"   防御 "+def;
-        confirm=enemy<0?"撤销一步":"确认交战";
+        confirm=shopping?selection==3?"离开":"兑换":enemy<0?"撤销一步":"确认交战";
+        keys=shopping?"上下选择 · 左键离开":"方向键探索";
+    }
+    void remember(int i){
+        if(undo.size()>=900)undo.remove(0);
+        undo.add(new int[]{player,i,cells[i],hp,atk,def,gold,keysHeld,cores,pages,score,found?1:0,level,forge});
+    }
+    int price(){return selection==2?10:16+forge*2;}
+    void shop(int k){
+        if(k==L||k==A&&selection==3){shopping=false;hud();return;}
+        if(k==U||k==D){selection=(selection+4+DY[k])%4;fx(0);}
+        if(k==A){
+            if(gold<price()){msg("金币不足，左键离开");fx(2);return;}
+            if(selection==2&&hp==240){msg("生命已满");return;}
+            remember(player);gold-=price();
+            if(selection==2)hp=min(240,hp+54);
+            else{forge++;if(selection==0)atk+=2;else def+=2;}
+            msg(OFFERS[selection]);fx(8);shopping=false;origin=player;effect='x';anim=24;
+        }
+        hud();
     }
     void enter(int i){
         char a=cells[i];
         if(a=='#')return;
         if(a=='D'&&keysHeld==0){msg("需要金钥匙");return;}
         if(a=='>'&&mode==1&&!found){msg("本层还有一页航海日志");return;}
+        if(a=='>'&&cores<level/4){msg("先找回本层的灯芯");return;}
         if(a=='>'){
             if(level==12){
-                if(cores!=3){msg("灯芯尚未集齐");return;}
                 score+=hp*5+pages*200;note=pages==12?"灯匠归来，船队平安靠岸":"引航灯重燃，父亲归航";end(true);
-            }else{level++;hp=min(240,hp+14);floor();fx(8);}
+            }else{
+                remember(player);level++;floor();fx(8);climb=38;msg(NAMES[level-1]+"  ·  左侧工坊可兑换");
+            }
             return;
         }
-        undo.add(new int[]{player,i,(int)a,hp,atk,def,gold,keysHeld,cores,pages,score,found?1:0});
-        player=i;fx(0);
+        remember(i);oldPlayer=player;stepTime=8;player=i;fx(0);
+        if(a!='.'){origin=i;effect=a;anim=24;}
         switch(a){
             case 's':atk+=2;msg("拾取星铁剑   攻击 +2");break;
             case 'a':def++;msg("拾取青铜盾   防御 +1");break;
-            case 'p':hp=min(240,hp+(mode==2?21:36));msg("饮下生命药剂");break;
+            case 'p':hp=min(240,hp+(mode==2?25:36));msg("饮下生命药剂");break;
             case 'r':hp=min(240,hp+18);msg("温泉恢复   生命 +18");break;
             case 'k':keysHeld++;msg("拿到金钥匙");break;
             case 'D':keysHeld--;msg("铜门开启");break;
-            case 'K':hp=min(240,hp+34);msg("守卫之前   篝火恢复");break;
-            case 'x':gold+=30;score+=150;break;
+            case 'K':hp=min(240,hp+34);msg("篝火恢复   生命 +34");break;
+            case 'x':gold+=12;score+=150;msg("拾取 12 金   ·   入口左侧可锻造");break;
             case '?':pages++;found=true;score+=300;msg("航海日志   第 "+level+" 页");break;
             case '*':cores++;msg("收回灯芯   "+cores+" / 3");break;
             case 'B':case 'h':case 'g':case 'm':
-                int lost=cost(i);hp-=lost;
-                score+=90*(1+rank(i));gold+=rank(i)+1;msg("击退守卫   生命 −"+lost);
+                damage=cost(i);hp-=damage;anim=32;
+                score+=90*(1+rank(i));gold+=rank(i)+3;msg("击退守卫   生命 −"+damage);
                 fx(3);break;
         }
         if(a!='.'&&"Bmhg".indexOf(a)<0)fx(4);
         cells[i]='.';enemy=-1;hud();
     }
     public void key(int k){
+        if(shopping){shop(k);return;}
         if(k==A){
             if(enemy>=0){
-                if(cost(enemy)>=hp){msg("生命不足，先找补给");enemy=-1;hud();return;}
+                if(cost(enemy)>=hp){msg(atk<=armor(enemy)?"攻击不足，先锻剑":"生命不足，先找补给");enemy=-1;hud();return;}
                 enter(enemy);return;
             }
             if(undo.isEmpty())return;
-            int[] v=undo.remove(undo.size()-1);player=v[0];cells[v[1]]=(char)v[2];
+            int[] v=undo.remove(undo.size()-1);
+            if(v.length>=14){level=v[12];forge=v[13];cells=floors[level-1];}
+            oldPlayer=player;player=v[0];cells[v[1]]=(char)v[2];
             hp=v[3];atk=v[4];def=v[5];gold=v[6];keysHeld=v[7];cores=v[8];pages=v[9];score=v[10];found=v[11]!=0;
+            stepTime=abs(oldPlayer-player)==1||abs(oldPlayer-player)==11?7:0;anim=climb=0;
             fx(0);notice=0;hud();return;
         }
         int i=player+DIR[k];enemy=-1;hud();
+        if(player==100&&k==L){selection=0;shopping=true;notice=0;fx(5);hud();return;}
+        if(player==100&&k==D&&level>firstFloor){
+            remember(player);level--;floor();player=20;climb=38;fx(5);msg("返回 "+NAMES[level-1]);return;
+        }
         if("gmhB".indexOf(cells[i])>=0){enemy=i;notice=0;hud();return;}
         enter(i);
     }
-    public void hold(int k){if(enemy<0)key(k);}
+    public void hold(int k){if(enemy<0&&!shopping&&climb==0)key(k);}
+    @Override public void step(){
+        if(stepTime>0)stepTime--;
+        if(climb>0)climb--;
+        if(anim>0&&--anim==18&&"gmhB".indexOf(effect)>=0)fx(2);
+    }
     public void touch(float x,float y,boolean first){
-        if(!first||x<8||x>=580||y<34||y>=606)return;
+        if(!first)return;
+        if(shopping){
+            if(x<590||y<230||y>=502){key(L);return;}
+            int slot=(int)((y-230)/68);
+            if(selection==slot)key(A);else{selection=slot;hud();}
+            return;
+        }
+        if(x<8||x>=580||y<34||y>=606)return;
         int i=(int)((x-8)/52)+11*(int)((y-34)/52);
         if(i==enemy){key(A);return;}
         for(int j=0;j<4;j++)if(i-player==DIR[j])key(j);
@@ -137,7 +194,11 @@ public final class Play extends Game {
     }
     void item(P p,int i,float x,float y){
         char a=cells[i];
-        if("gmhB".indexOf(a)>=0)foe(p,x,y,.78f+rank(i)*.06f,rank(i));
+        if("gmhB".indexOf(a)>=0){
+            foe(p,x,y-7+2*sinf(t*.08f+i),.72f+rank(i)*.05f,rank(i));
+            int loss=cost(i);p.text(loss==9999?"破防?":""+loss,x,y+17,15,loss>=hp?F:loss==0?M:Y);
+            if(i==enemy){p.line(x-21,y-22,x+21,y-22,3,Y);p.line(x-21,y+24,x+21,y+24,3,Y);}
+        }
         if(a=='k'){p.ring(x-7,y-4,9,4,Y,INK);p.line(x,y,x+14,y+8,5,Y);p.rect(x+8,y+7,5,7,Y);}
         if(a=='D'){p.tile(x-22,y-23,44,43,0xb16a36,4);p.ring(x,y,10,5,Y,INK);}
         if(a=='s'){p.line(x-10,y+14,x+12,y-15,7,B);p.line(x-13,y,x+3,y+13,5,W);}
@@ -158,23 +219,53 @@ public final class Play extends Game {
             }else{
                 p.box(x-25,y-25,50,50,i%2==0?0x2d2b48:0x272540,3);
                 item(p,i,x,y);
-                if(i==player)hero(p,x,y+2*sinf(t*.1f),.95f);
+
             }
         }
+        p.tile(9,502,49,49,0x915731,8);p.text("锻",34,528,24,Y);
+        if(level>firstFloor){p.tile(61,554,49,49,0x325675,8);p.text("下",86,580,22,B);}
+        float f=stepTime/8f;f=f*f*(3-2*f);
+        float px=34+52*(player%11+f*(oldPlayer%11-player%11)),py=60+52*(player/11+f*(oldPlayer/11-player/11));
+        p.oval(px,py+20,20,5,INK);hero(p,px,py+2*sinf(t*.1f)-7*sinf(f*3.14159f),.95f);
+        if(anim>0){
+            float x=34+52*(origin%11),y=60+52*(origin/11);
+            if("gmhB".indexOf(effect)>=0){
+                if(anim>16){
+                    foe(p,x,y,1,(effect=='B'?3:effect=='h'?2:effect=='m'?1:0));
+                    float d=(32-anim)*3;p.line(x-29,y+d-34,x+27,y+d-54,6,Y);
+                }
+                p.text("−"+damage,x,y-66+anim,22,F);
+            }else if(effect=='D'){
+                p.box(x-21,y-anim,42,anim*1.7f,0xbb7544,3);
+            }else{
+                for(int i=0;i<7;i++)p.star(x+(26-anim)*cosf(i*.9f),y+(26-anim)*sinf(i*.9f)-24+anim,anim*.27f,Y);
+            }
+        }
+        if(climb>0){p.box(103,278,380,78,INK,16);p.text("第 "+level+" 层    "+NAMES[level-1],293,317,31,Y);}
         p.box(591,35,202,570,INK,12);p.text(NAMES[level-1],692,74,26,Y);
         p.label("钥匙 "+keysHeld+"    灯芯 "+cores,609,126,20,W,167);
         p.label("日志 "+pages+"    金 "+gold,609,163,19,B,167);
         p.rect(608,195,168,2,0x344067);
-        if(enemy>=0){
+        if(shopping){
+            for(int i=0;i<4;i++){
+                int y=230+i*68;
+                p.tile(600,y,183,58,i==selection?Y:0x273a5a,9);
+                p.text(OFFERS[i],691,y+18,20,i==selection?INK:W);
+                p.text(i==3?"左键返回":(i==2?10:16+forge*2)+" 金",691,y+43,17,i==selection?INK:M);
+            }
+            p.text("锻造后价格上升",691,544,19,SOFT);
+        }else if(enemy>=0){
             foe(p,690,268,1.8f,rank(enemy));
             p.text("生命 "+health(enemy),691,349,20,W);
             p.text("攻 "+power(enemy)+"    防 "+armor(enemy),691,389,19,SOFT);
-            p.text("损耗 "+cost(enemy),691,457,25,cost(enemy)>=hp?F:M);
+            p.text(cost(enemy)==9999?"无法破防":"损耗 "+cost(enemy),691,449,24,cost(enemy)>=hp?F:M);
+            p.text(rank(enemy)==2?"幻影穿透护甲":rank(enemy)==3?"守卫抢先反击":"我方先攻",691,492,18,Y);
             p.text("转向可取消",691,543,19,SOFT);
         }else{
             String text=TALE[level-1];
             for(int i=0;i<text.length();i+=8)p.label(text.substring(i,min(text.length(),i+8)),610,247+i*4,20,W,164);
-            p.star(689,492,26+4*sinf(t*.05f),Y);p.text(found?"已收回日志":"白阶通往上层",691,565,18,M);
+            p.star(689,428,20+4*sinf(t*.05f),Y);p.text("怪物下方为损耗",691,481,18,SOFT);
+            p.text("入口左侧可锻造",691,521,18,Y);p.text(found?"已收回日志":"白阶通往上层",691,565,18,M);
         }
     }
     public void cover(P p){

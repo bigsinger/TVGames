@@ -2,7 +2,7 @@ package com.bigsinger.tvtank;
 
 import java.io.Serializable;
 
-/** 五个独立进度与总积分始终在同一个快照中提交。 */
+/** 六个独立进度与总积分始终在同一个快照中提交。 */
 final class Profile implements Serializable {
     private static final long serialVersionUID = 1L;
     static final class Record implements Serializable {
@@ -10,7 +10,12 @@ final class Profile implements Serializable {
         long id;
         int mode,score;
     }
-    final Game[] slots=new Game[5];
+    Game[] slots=new Game[Game.MODE_COUNT];
+    private void readObject(java.io.ObjectInputStream in) throws java.io.IOException,ClassNotFoundException {
+        in.defaultReadObject();
+        if(slots.length<Game.MODE_COUNT)slots=java.util.Arrays.copyOf(slots,Game.MODE_COUNT);
+        if(slots[Game.BOSS]!=null)slots[Game.BOSS].upgradeSiege();
+    }
     final Record[] top=new Record[5];
     int selected, speed=1, active=-1, counted;
     long total, sequence=System.currentTimeMillis();
