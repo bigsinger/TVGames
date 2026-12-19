@@ -1,0 +1,10 @@
+{
+  "order": 230,
+  "namespace": "com.bigsinger.tvlines",
+  "activity": "com.bigsinger.tvlines.MainActivity",
+  "title": "五彩连珠",
+  "subtitle": "绕开阻挡，排成五颗同色珠",
+  "minSdk": 19,
+  "prefix": "tvlines",
+  "arcade": true
+}
