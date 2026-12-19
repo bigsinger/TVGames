@@ -1,0 +1,10 @@
+{
+  "order": 280,
+  "namespace": "com.bigsinger.tvglide",
+  "activity": "com.bigsinger.tvglide.MainActivity",
+  "title": "乘风水母",
+  "subtitle": "轻点喷气，穿过海底遗迹",
+  "minSdk": 19,
+  "prefix": "tvglide",
+  "arcade": true
+}
