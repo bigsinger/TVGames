@@ -1,0 +1,10 @@
+{
+  "order": 320,
+  "namespace": "com.bigsinger.tvmaze",
+  "activity": "com.bigsinger.tvmaze.MainActivity",
+  "title": "萤火追逐",
+  "subtitle": "为夜林收集露珠，点亮反追星光",
+  "minSdk": 19,
+  "prefix": "tvmaze",
+  "arcade": true
+}
