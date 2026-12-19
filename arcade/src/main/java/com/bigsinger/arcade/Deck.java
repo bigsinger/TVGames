@@ -23,8 +23,9 @@ final class Deck extends View {
     private final SharedPreferences prefs;
     private final Surface p=new Surface();
     private final SoundPool audio=new SoundPool(6,AudioManager.STREAM_MUSIC,0);
-    private final int[] sounds=new int[13];
-    private final long[] lastSound=new long[13];
+    private final int[] sounds;
+    private final long[] lastSound;
+    private int musicStream,track=-1;
     private final boolean polish,remix,customAudio;
     private int motor,played,actions,scoreFrom,scoreTo;
     private long scoreAt,motorAt,focusAt;
@@ -117,8 +118,10 @@ final class Deck extends View {
         }
         int[] bank=host.soundBank();
         customAudio=bank!=null;
+        sounds=new int[customAudio?bank.length:13];
+        lastSound=new long[sounds.length];
         if(customAudio){
-            if(bank.length!=12)throw new IllegalArgumentException("音效表长度应为 12");
+            if(bank.length<12)throw new IllegalArgumentException("音效表至少应有 12 项");
             ids=bank;
         }else if(remix){
             ids[0]=com.bigsinger.arcade.R.raw.arc_cursor;
@@ -165,7 +168,21 @@ final class Deck extends View {
         focus=Math.max(0,Math.min(game.modes.length-1,prefs.getInt("mode",0)));
         if(prefs.getBoolean("resume",false))open(focus,true);else describe();
     }
-    void release(){stopMotor();audio.release();}
+    void release(){stopMusic();stopMotor();audio.release();}
+    private void stopMusic(){
+        if(musicStream!=0)audio.stop(musicStream);
+        musicStream=0;track=-1;
+    }
+    private void music(){
+        if(!customAudio)return;
+        int id=page==PLAY&&!muted&&hasWindowFocus()?game.music():-1;
+        if(track==id)return;
+        stopMusic();
+        if(id<0||id>=sounds.length)return;
+        float gain=host.soundGain(id);
+        musicStream=audio.play(sounds[id],gain,gain,6,-1,1f);
+        if(musicStream!=0)track=id;
+    }
     private void stopMotor(){if(motor!=0){audio.stop(motor);motor=0;}}
     private void engine(){
         if(!motorGame()||page!=PLAY||muted)return;
@@ -181,7 +198,7 @@ final class Deck extends View {
     String state(){
         return "page="+page+" focus="+focus+" mode="+game.mode+" t="+game.t+" score="+game.score+
             " level="+game.level+" inputs="+actions+" audio="+played+" muted="+muted+" saved="+(!failed&&!blocked)+
-            " touch="+touchPad+" held="+game.held+" lastKey="+lastInput+" ok="+pad.input.pressing()+
+            " track="+track+" touch="+touchPad+" held="+game.held+" lastKey="+lastInput+" ok="+pad.input.pressing()+
             " title="+game.title+" status="+game.status+" / "+game.detail+" / "+(touchPad?game.touchLabel():game.confirm)+" "+game.visibleState();
     }
     private void play(int id){
@@ -208,6 +225,7 @@ final class Deck extends View {
         if(audio.play(sounds[id],gain,gain,id==6||id==7?4:id>=3?2:1,0,rate)!=0)played++;
     }
     private void change(int state){
+        if(state!=PLAY)stopMusic();
         if(state!=PLAY)stopMotor();
         if(remix&&page==PLAY&&state==PAUSE&&hasWindowFocus())play(11);
         if(remix&&page==PAUSE&&state==PLAY)play(10);
@@ -269,7 +287,10 @@ final class Deck extends View {
             postDelayed(()->{
                 if(page==OVER&&entered==transition&&hasWindowFocus())play(game.result>0?7:6);
             },HOLD);
-        }else if(game.sound>=0){play(game.sound);game.sound=-1;}
+        }else{
+            if(game.sound>=0){play(game.sound);game.sound=-1;}
+            if(game.secondary>=0){play(game.secondary);game.secondary=-1;}
+        }
         invalidate();
     }
     private void back(){
@@ -422,6 +443,7 @@ final class Deck extends View {
             game.tick();check();
         }
         engine();
+        music();
         if(page==PLAY)postInvalidateOnAnimation();
     }
     @Override protected void onDraw(Canvas c){

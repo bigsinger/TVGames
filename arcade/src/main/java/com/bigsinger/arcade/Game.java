@@ -18,6 +18,7 @@ public abstract class Game implements Serializable {
     public int mode,t,score,level=1,result,notice;
     public boolean repeat=false;
     public transient int held=-1,sound=-1;
+    public transient int secondary=-1;
     private int seed=217;
     public Game(String title,String topic,int color,String[] modes,String[] goals){
         this.title=title;this.topic=topic;this.color=color;this.modes=modes;this.goals=goals;
@@ -35,6 +36,8 @@ public abstract class Game implements Serializable {
     /** 仅描述屏幕上已公开的状态，供无障碍阅读和系统诊断。 */
     public String visibleState(){return "";}
     public int instrument(){return CHIP;}
+    /** 自带音效表中的关卡循环乐，-1 表示停止。 */
+    public int music(){return -1;}
     public abstract void key(int k);
     public void hold(int k){key(k);}
     public void resetInput(){}
@@ -88,7 +91,7 @@ public abstract class Game implements Serializable {
         }){
             Game g=(Game)in.readObject();
             if(!type.isInstance(g)||g.mode<0||g.mode>=g.modes.length)throw new InvalidObjectException("mode");
-            g.held=-1;g.sound=-1;return g;
+            g.held=-1;g.sound=g.secondary=-1;return g;
         }
     }
 }

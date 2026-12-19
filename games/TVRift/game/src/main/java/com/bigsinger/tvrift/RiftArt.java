@@ -146,6 +146,103 @@ final class RiftArt {
         }
     }
 
+    // 远处输送管和近处舱壁采用不同的卷轴速度，舱壁在载具、油库和首领背后让出轮廓。
+    static void industry(P p,Play g){
+        int[] palette=SKY[g.level-1];
+        int shade=mix(palette[3],DARK,.28f),metal=mix(palette[2],DARK,.42f);
+        float camera=g.camera;
+        for(int i=-1;i<=4;i++){
+            int n=i+(int)(camera*.68f/307)+20+g.level;
+            float x=i*307-camera*.68f%307;
+            float y=421-((n%3)*27);
+            if(n%2==0){
+                p.rect(x+8,y-33,79,173,shade);
+                p.rect(x+5,y-36,85,12,metal);p.rect(x+11,y-20,61,6,DARK);
+                for(int j=0;j<3;j++){
+                    p.rect(x+17+j*18,y-18,9,2,palette[4]);
+                    p.rect(x+11+j*23,y-5,9,111,DARK);
+                }
+                p.rect(x+27,y-88,13,53,shade);p.rect(x+25,y-88,17,6,metal);
+                for(int j=0;j<4;j++){
+                    float at=((g.t+j*24)%96)/96f;
+                    p.dot(x+32+34*at,y-95-53*at,6+at*10,mix(metal,palette[2],.5f*at));
+                }
+                p.rect(x+63,y-112,3,78,shade);p.rect(x+60,y-114,8,4,AMBER);
+            }
+            p.rect(x-40,451,310,11,shade);p.rect(x-40,450,310,3,metal);
+            p.rect(x-40,469,310,6,shade);
+            for(int j=0;j<4;j++){
+                float post=x-32+j*77;
+                p.rect(post,444,8,64,shade);p.rect(post,444,8,3,metal);
+                p.line(post+6,461,post+39,486,6,shade);
+            }
+        }
+    }
+    static void depot(P p,Play g){
+        if(g.mode==2||g.boss)return;
+        float x=g.center(OUTPOSTS[g.level-1][3]);
+        if(abs(x-g.camera-400)>552)return;
+        int fall=g.collapse;
+        p.at(x,FLOOR,1);
+        for(int j=-1;j<=1;j+=2){
+            p.rect(j*92-6,-105,12,105,DARK);
+            p.rect(j*92-4,-104,5,103,PLATE);
+            p.rect(j*92-7,-104,14,6,fall>0?DARK:RED);
+        }
+        p.rect(-100,-77,200,77,DARK);
+        for(int i=0;i<9;i++)p.rect(-96+22*i,-71,16,62,0x303949);
+        if(fall<59){
+            // 顶部两座油罐先后从铆接处脱落。
+            for(int j=-1;j<=1;j+=2){
+                int d=max(0,fall-9*j-9);
+                if(d>40)continue;
+                p.push(40*j,-80+d*d*.044f,1,d*j*.84f);
+                p.oval(0,-93,39,17,DARK);
+                p.rect(-39,-92,78,96,DARK);p.rect(-35,-91,70,86,0x6b4a49);
+                p.rect(-29,-89,43,81,0x965a46);p.rect(-24,-88,11,82,0xba7751);
+                for(int i=0;i<3;i++){
+                    p.rect(-39,-90+i*35,78,10,DARK);p.rect(-38,-89+i*35,75,4,0x957575);
+                }
+                p.rect(-12,-118,25,13,DARK);p.rect(-11,-118,24,4,PLATE);
+                p.poly(Y,-13,-30,0,-52,13,-30);p.rect(-2,-45,4,8,DARK);p.rect(-2,-35,4,3,DARK);
+                p.pop();
+            }
+        }
+        p.rect(-109,-84,218,18,DARK);p.rect(-108,-84,216,3,ICE);
+        for(int j=0;j<12;j++){
+            int u=-107+j*18;
+            p.poly(AMBER,u,-70,u+8,-80,u+16,-80,u+8,-70);
+        }
+        if(fall>40)for(int i=0;i<9;i++){
+            float a=(g.t+i*13)%91;
+            p.dot(53*sinf(i*9)+a*.44f,-85-a,19-.13f*a,0x372a3a);
+            p.poly(i%2==0?O:RED,-67+i*15,-85,-60+i*15,-103-14*sinf(i+g.t*.26f),-50+i*15,-85);
+        }
+        p.pop();
+    }
+    static void gantry(P p,Play g){
+        int c=SKY[g.level-1][3],u=g.arena();
+        if(u>g.camera+1030)return;
+        p.at(u+687,0,1);
+        p.rect(-67,153,246,357,c);
+        p.rect(-56,183,190,314,DARK);
+        for(int j=0;j<13;j++){
+            p.rect(-55,177+j*26,193,19,c);p.rect(-54,177+j*26,193,5,PLATE);
+        }
+        for(int j=-1;j<=1;j+=2){
+            float x=28+j*116;
+            p.rect(x-21,128,42,380,DARK);p.rect(x-16,142,31,361,c);
+            p.rect(x-15,156,5,336,PLATE);
+            for(int i=0;i<6;i++){
+                p.rect(x-20,169+i*55,40,11,DARK);
+                p.rect(x-11,170+i*55,11,3,PLATE);
+            }
+            p.rect(x-11,123,24,12,g.furious?RED:Y);
+        }
+        p.rect(-121,147,285,28,DARK);p.rect(-117,147,280,4,PLATE);
+        p.label("HANGAR   0"+g.level,-55,163,16,SOFT,146);
+        p.pop();
+    }
     static void deck(P p,float x,float w,float floor,int lamp){
         p.rect(x,floor,w,160,0x0e172b);
         p.rect(x,floor,w,15,PLATE);p.rect(x,floor,w,5,ICE);
@@ -155,6 +252,11 @@ final class RiftArt {
             p.rect(x+i+3,floor+45,39,68,0x1b2c42);
             p.rect(x+i+7,floor+50,31,54,DARK);
             for(int j=0;j<4;j++)p.rect(x+i+10,floor+55+j*11,23,5,0x324457);
+        }
+        for(int i=0;i<w-36;i+=50){
+            p.rect(x+i+4,floor+6,4,6,DARK);
+            p.rect(x+i+15,floor+6,28,2,0x253049);
+            p.rect(x+i+12,floor+35,25,4,PLATE);
         }
         p.rect(x,floor+118,w,7,PLATE);
     }
@@ -196,52 +298,30 @@ final class RiftArt {
             }
         }
     }
-    // 靴底为原点，跑步摆臂、折膝和枪栓后坐分开绘制。
-    static void ranger(P p,float x,float y,float scale,int face,float stride,boolean air,boolean crouch,boolean fire,int gun){
-        p.at(x,y,scale);
-        if(face<0)p.fold(0,-1);
-        float s=crouch?0:air?.77f:sinf(stride);
-        float h=crouch?-14:air?-42:-40+abs(s)*2;
-        for(int j=0;j<2;j++){
-            float d=j*2-1,leg=s*d,foot=leg*14+d*5;
-            float fy=crouch?-3:air?(d<0?-13:-5):-3-max(0,leg)*7;
-            float knee=leg*7+6+d*5,ky=crouch?-8:air?-22-d*6:-15+min(leg,0)*2;
-            p.line(-5,h+12,knee,ky,13,DARK);p.line(knee,ky,foot,fy,11,DARK);
-            p.line(-5,h+12,knee,ky,8,j==0?0x375774:0x3ca6a7);
-            p.line(knee,ky,foot,fy,6,j==0?0x213555:0x59768c);
-            p.rect(foot-5,fy-4,16,7,DARK);p.rect(foot-2,fy-4,9,3,j==0?PLATE:ICE);
-            p.rect(knee-3,ky-4,8,6,AMBER);
-        }
-        float tail=sinf(stride+.8f)*3;
-        p.poly(RED,-9,h-6,-29,h-9,-46,h-1+tail,-31,h-1,-15,h+2);
-        p.poly(0xff8955,-9,h-6,-22,h-8,-36,h-5+tail,-23,h-4);
-        p.rect(-19,h-8,30,28,DARK);p.rect(-22,h-5,9,17,PLATE);p.rect(-21,h-5,6,4,MINT);
-        p.rect(-9,h-5,17,20,0x148d91);p.rect(-8,h-4,15,8,MINT);
-        p.rect(-16,h+14,26,5,DARK);p.rect(1,h+14,7,4,AMBER);
-        p.rect(-10,h-19,26,18,DARK);p.rect(-7,h-24,19,9,DARK);
-        p.rect(-8,h-18,22,7,AMBER);p.rect(-5,h-22,15,7,0xffde74);
-        p.rect(-6,h-19,7,7,O);p.rect(-12,h-13,7,9,O);p.rect(-10,h-12,5,6,Y);
-        p.rect(1,h-13,16,5,MINT);p.rect(5,h-13,10,2,W);
-        p.rect(6,h-6,7,3,0x92c3be);
-        p.rect(-3,h+2,18,10,DARK);p.rect(-1,h+4,16,4,0x4b7a90);
-        int gunLight=gun==SCATTER?O:gun==CELL?B:MINT;
-        float u=fire?2:5;
-        p.rect(u,h-6,29,14,DARK);p.rect(u+20,h-3,15,7,DARK);
-        p.rect(u+25,h-5,6,11,PLATE);p.rect(u+2,h-4,21,5,ICE);p.rect(u+2,h+2,16,3,PLATE);
-        p.rect(u+6,h-9,8,4,DARK);p.rect(u+8,h-9,6,2,gunLight);p.rect(u+16,h-3,6,3,gunLight);
-        p.rect(u+12,h+7,7,5,DARK);p.rect(u+17,h+5,6,6,O);
-        p.rect(-15,h-4,13,13,DARK);p.rect(-13,h-4,10,10,O);p.rect(-12,h-4,9,5,Y);
-        if(fire){
-            p.poly(Y,35,h,42,h-10,42,h-5,55,h,41,h+6,39,h+10);
-            p.dot(40,h,5,W);
-        }
-        if(face<0)p.pop();
-        p.pop();
-    }
     static void bot(P p,Bot b,float player){
         int flash=b.flash>0?W:RED;
         p.at(b.x,b.y,1);
         if(player>b.x)p.fold(0,-1);
+        if(b.kind==RAIDER){
+            if(b.y<FLOOR-30){
+                for(int i=-1;i<=1;i++){
+                    float u=i*32;
+                    p.line(u,-66,i*9,-9,2,ICE);
+                    p.oval(u,-69+abs(i)*9,23,17,DARK);
+                    p.oval(u,-71+abs(i)*9,22,14,i==0?O:RED);
+                    p.rect(u-12,-79+abs(i)*9,17,4,AMBER);
+                }
+            }
+            p.rect(-16,-25,32,47,DARK);
+            p.rect(-13,-12,26,26,0x914143);
+            for(int i=-1;i<=1;i+=2){
+                p.rect(i*9-7,14,15,16,DARK);p.rect(i*9-5,16,9,6,PLATE);
+            }
+            p.rect(-19,-30,38,16,flash);p.rect(-24,-20,41,5,DARK);
+            p.rect(-14,-12,18,6,Y);p.line(8,7,-23,b.cool<22?-8:10,11,PLATE);
+            p.dot(-24,b.cool<22?-9:8,8,b.cool<22?Y:O);
+            if(player>b.x)p.pop();p.pop();return;
+        }
         if(b.kind==GLIDER){
             for(int d=-1;d<=1;d+=2){
                 p.line(d*10,-2,d*26,-18,7,DARK);
@@ -347,6 +427,12 @@ final class RiftArt {
         p.poly(DARK,-62,-43,-27,-28,46,-55,65,-16,59,31,-16,48,-71,14);
         p.poly(c,-66,-51,-12,-34,-18,-19,-65,-34);
         p.poly(c,-66,-51,-29,-82,22,-88,60,-49,10,-64);
+        for(int side=-1;side<=1;side+=2){
+            p.rect(45*side-9,16,20,16,0x273249);
+            p.rect(45*side-8,17,17,7,armor);
+            p.dot(49*side,-12,5,DARK);p.dot(49*side,-13,3,ICE);
+        }
+        for(int i=0;i<3;i++)p.rect(12+i*11,-68,7,14,DARK);
         p.rect(-44,34,85,15,PLATE);
         for(int j=0;j<5;j++)p.rect(-35+j*15,37,7,8,ICE);
         p.ring(-10,0,39,6,0x223d57,DARK);
@@ -367,17 +453,19 @@ final class RiftArt {
         return g.attack==LOW?O:g.attack==HIGH?RED:V;
     }
     static void blast(P p,Play g){
-        if(g.clock>64||g.clearing>0)return;
+        if(g.clock>64||g.clearing>0||g.stun>0)return;
         int c=danger(g);
         float y=FLOOR-(g.attack==LOW?16:53);
-        if(g.attack==RAIN){
-            float x=g.mark;
+        if(g.attack>=RAIN){
+            for(int column=0;column<(g.attack==BARRAGE?2:1);column++){
+            float x=column==0?g.mark:g.secondMark();
             for(int i=0;i<2;i++){
                 p.rect(x-52+i*104,100,3,FLOOR-100,c);
                 p.rect(x-52+i*82,FLOOR-9,22,9,c);
             }
             if(g.clock==0){p.rect(x-52,62,104,FLOOR-62,c);p.rect(x-32,62,64,FLOOR-62,W);}
             else for(int j=0;j<5;j++)p.rect(x-27,125+j*72+g.t%24,54,7,c);
+            }
         }else if(g.clock==0){
             p.rect(g.arena(),y-13,695,26,c);p.rect(g.arena(),y-5,695,10,W);
         }else{
@@ -397,19 +485,21 @@ final class RiftArt {
     }
     static void loot(P p,Cache b,int t){
         float u=b.x,v=b.y+4*sinf(t*.064f+b.x);
-        int c=b.kind==MED?MINT:b.kind==BUBBLE?B:b.kind==SIGNAL?Y:b.kind==SCATTER?O:M;
+        int c=b.kind==MED?MINT:b.kind==BUBBLE?B:b.kind==SIGNAL?Y:b.kind==SCATTER?O:b.kind==SALVO?RED:b.kind==LANCE?MINT:M;
         p.ring(u,v,20,3,c,DARK);
         if(b.kind==SIGNAL){
             p.ring(u,v,11,3,Y,DARK);p.dot(u,v,4,W);
             p.rect(u-2,v-26,4,11,Y);
         }else if(b.kind==MED){p.rect(u-11,v-3,22,6,MINT);p.rect(u-3,v-11,6,22,MINT);}
         else if(b.kind==BUBBLE)p.poly(B,u-11,v-9,u+11,v-9,u+9,v+4,u,v+13,u-9,v+4);
-        else p.text(b.kind==CELL?"R":"S",u,v,22,c);
+        else p.text(b.kind==CELL?"R":b.kind==SALVO?"H":b.kind==LANCE?"L":"S",u,v,22,c);
     }
     static void scene(P p,Play g){
         sky(p,g.level-1,g.camera,g.t);
-        p.at(-g.camera,0,1);
-        floor(p,g);
+        industry(p,g);
+        // 爆炸只给场景施加短促位移，计分、提示和触控坐标保持稳定。
+        p.at(-g.camera+sinf(g.t*2.3f)*g.shake*.48f,cosf(g.t*2)*g.shake*.27f,1);
+        gantry(p,g);depot(p,g);floor(p,g);
         if(!g.boss&&g.camera>g.arena()-790){
             int u=g.arena()+84;
             p.rect(u-13,FLOOR-205,26,205,EDGE);p.rect(u-5,FLOOR-194,10,182,PLATE);
@@ -417,37 +507,33 @@ final class RiftArt {
             p.text(g.missing()?"缺 "+(3-g.signals)+" 枚信标":"机甲区  →",u,FLOOR-207,23,g.missing()?Y:MINT);
             if(g.missing())for(int i=0;i<10;i++)p.rect(u-15,FLOOR-168+i*17,30,7,RED);
         }
+        for(Prop a:g.props)if(abs(g.camera+400-a.x)<590)Squad.prop(p,a,g.t);
         for(Cache b:g.pickups)if(abs(g.camera+400-b.x)<458)loot(p,b,g.t);
         for(Bot b:g.bots)if(abs(g.camera+400-b.x)<462)bot(p,b,g.x);
-        if(g.boss){
-            if(g.clearing==0||g.clearing>70)
-                mech(p,g.coreX(),g.coreY(),1,g.level,g.t,g.blink>0||g.clearing>0,g.clock<41);
-            blast(p,g);
-        }
+        if(g.boss)BattleFX.boss(p,g);
         if(g.smoke>0)for(int i=0;i<4;i++)p.rect(g.x-g.face*(10+i*9),g.y-13+i*3,g.smoke,4,ICE);
         if(g.shield>0){
             float u=g.x,v=g.y-33;
             for(int j=0;j<18;j++){
                 float a=g.t*.025f+j*.349f;
-                p.rect(u+cosf(a)*39,v+sinf(a)*42,4,5,B);
+                p.rect(u+cosf(a)*(g.ride==0?39:61),v+sinf(a)*42,4,5,B);
             }
         }
-        if(g.inv==0||g.inv>60||g.t%7>1)
-            ranger(p,g.x,g.y,1,g.face,g.moving&&g.wait==0?g.run:0,!g.ground,g.duck,g.flash>0,g.gun);
-        float u=g.x,v=g.y-g.height()-18;
+        if(!g.bridge(g.x))p.oval(g.x,g.platform(g.x)>=g.y?g.platform(g.x):FLOOR,g.ride!=0?47:20,4,DARK);
+        if(g.ride!=0){
+            Squad.vehicle(p,g.ride,g,g.x,g.y,1);
+            if(g.mount>0)p.oval(g.x,g.y-23,60-g.mount,3,MINT);
+        }else{
+            if(g.inv==0||g.inv>60||g.t%7>1)Squad.hero(p,g,g.x,g.y,1);
+            if(g.flash>0&&g.gun!=LANCE){
+                float f=6-g.flash;
+                p.rect(g.x-g.face*5*f,g.muzzle()-sinf(f*.55f)*22,5,3,Y);
+            }
+        }
+        float u=g.x,v=g.y-g.height()-25;
         p.poly(MINT,u-8,v-5,u+8,v-5,u,v+4);
-        for(Bolt b:g.shots){
-            float x=b.x,y=b.y;
-            if(b.kind>=PLASMA){
-                int c=b.kind==PLASMA?RED:O;
-                p.ring(x,y,b.kind==PLASMA?9:13,3,DARK,c);p.dot(x,y,4,W);
-            }else{
-                int c=b.kind==RIFLE?Y:MINT;
-                p.line(x-1.4f*b.vx,y-1.4f*b.vy,x,y,b.kind==RIFLE?5:9,c);
-                p.dot(x,y,3,W);
-            }
-        }
-        for(Spark a:g.bursts)flare(p,a.x,a.y,a.age,a.color,1);
+        for(Bolt b:g.shots)BattleFX.round(p,b);
+        for(Spark a:g.bursts)BattleFX.draw(p,a);
         p.pop();
         hud(p,g);
     }
@@ -460,23 +546,38 @@ final class RiftArt {
         }
         p.label("×"+g.lives,174,58,24,W,45);
         if(g.boss){
-            p.label(NAMES[g.level-1],233,58,23,Y,136);
+            p.label(NAMES[g.level-1],226,58,23,Y,g.furious?79:136);
             p.box(373,50,380,16,PLATE,4);
+            if(g.plating>0)p.rect(373,39,380f*g.plating/(10+g.level*2),7,Y);
+            if(g.furious)p.label("过载",309,58,17,RED,50);
             p.box(373,50,380f*g.bossHp/g.maxBoss(),16,RED,4);
         }else{
             p.label(ZONES[g.level-1],231,58,22,W,131);
             p.box(360,52,300,10,PLATE,5);
             p.box(360,52,300*g.x/g.arena(),10,MINT,5);
             p.dot(360+300*g.x/g.arena(),57,7,W);
-            p.word(g.mode==1?"信标 "+g.signals+"/3":(int)(g.x*100/g.arena())+"%",720,58,21,Y,101,0);
+            p.word(g.mode==1?"信标 "+g.signals+"/3":(int)(min(g.x,g.arena())*100/g.arena())+"%",720,58,21,Y,101,0);
+        }
+        if(!g.boss&&g.mode!=2){
+            p.box(22,94,151,38,DARK,5);p.label("救援",36,113,20,ICE,53);
+            for(int j=0;j<2;j++){
+                float x=110+j*35;
+                p.rect(x-12,102,24,23,j<g.rescued?MINT:PLATE);
+                p.rect(x-8,110,16,6,DARK);p.rect(x-3,105,6,16,DARK);
+            }
         }
         p.box(20,565,760,54,DARK,12);
         String action=g.duck?"下蹲":(!g.moving?"停止":g.face>0?"右行":"左行");
         p.label(action,42,592,22,MINT,66);
-        p.label(g.gun==0?"步枪 + 重弹":LOOT[g.gun]+" "+(g.ammo+59)/60+"s",119,592,20,W,156);
-        if(g.shield>0)p.label("盾 ×"+g.shield,289,592,20,B,77);
+        if(g.ride==0)p.label(g.gun==0?"步枪 + 重弹":LOOT[g.gun]+" "+(g.ammo+59)/60+"s",119,592,20,W,156);
+        else{
+            p.label(RIDES[g.ride]+"  "+g.fuel,119,592,21,Y,136);
+            for(int j=0;j<3;j++)p.rect(265+j*11,583,8,18,j<g.armor?Y:PLATE);
+        }
+        if(g.shield>0)p.label("盾×"+g.shield,307,592,19,B,57);
         String hint="反向按一次停，再按一次转身";
-        if(g.boss)hint="核心暴露  ·  朝右射击";
+        if(g.boss)hint=g.turret>0?"跳射拆肩炮  ·  平射攻核心":"肩炮已毁  ·  朝右射击";
+        else if(g.ride!=0)hint="黄格为车甲  ·  上跳下蹲不变";
         else if(g.missing()){
             float nearest=10000;
             for(Cache b:g.pickups)if(b.kind==SIGNAL&&abs(b.x-g.x)<abs(nearest))nearest=b.x-g.x;
@@ -484,23 +585,28 @@ final class RiftArt {
         }
         else if(g.streak>0&&g.combo>1)hint="连续击破   × "+g.combo;
         else if(g.mode==1)hint="信标齐全  ·  前往右侧机甲区";
+        for(Prop a:g.props)if(!a.taken&&(a.x-g.x)*g.face>0&&(a.x-g.x)*g.face<300){
+            if(a.kind==PRISON)hint=a.floor==FLOOR?"靠近解救人质，获得武器":"跳到高台，靠近救援";
+            if(a.kind==HANGAR)hint="走近登车   /   跳过保留步兵";
+        }
         int index=g.tile(g.x+g.face*148);
         char c=g.site(index);
         if((c=='_'||c=='^'||c=='=')&&!g.boss)hint="前方障碍    /    上键或 OK 跳跃";
         if(g.wait==0&&g.duck)hint="再按下起身   /   方向键恢复行进";
         p.word(hint,754,592,20,SOFT,388,1);
-        if(g.boss&&g.clock<=64&&g.clearing==0){
+        if(g.boss&&g.clock<=64&&g.clearing==0&&g.stun==0){
             int color=danger(g);
             p.box(252,132,296,78,DARK,9);
             p.text(g.attack==LOW?(g.clock>34?"冲击波   准备跳":"↑  现在跳跃"):
-                    g.attack==HIGH?"高能束   ↓ 下蹲":"落雷   ← → 移开",400,162,25,color);
+                    g.attack==HIGH?"高能束   ↓ 下蹲":g.clock>=48?"正在锁定落点":
+                    (g.attack==RAIN?"落雷":"双重齐射")+(g.mark-g.arena()<252?"  → 向右避开":"  ← 向左避开"),400,162,25,color);
             p.rect(271,190,258,6,PLATE);p.rect(271,190,g.clock*258/64f,6,color);
         }
         if(g.tip>0){
             p.box(221,92,358,37,DARK,8);
             p.word(g.note,400,110,20,Y,337,0);
         }
-        if(g.wait>0||g.clearing>0){
+        if(g.wait>0||g.clearing>0&&g.clearing<70){
             p.box(165,168,470,125,DARK,13);
             p.rect(192,190,5,79,MINT);
             p.label(g.clearing>0?g.note:"0"+g.level+"    "+ZONES[g.level-1],221,211,34,Y,385);
@@ -514,8 +620,10 @@ final class RiftArt {
         p.poly(0x15243d,-20,430,230,378,413,474,800,376,800,540,-20,540);
         p.poly(0x273d5d,-10,431,179,384,300,421,294,436,-10,466);
         for(int j=0;j<6;j++)p.rect(20+j*36,436-j*4,20,6,AMBER);
-        ranger(p,224,401,4.3f,1,1.17f,false,false,true,1);
-        p.line(434,231,491,231,8,Y);p.line(481,231,497,231,4,W);
+        BattleFX.explosion(p,570,326,13,2.1f);
+        Squad.vehicle(p,TANK,null,474,424,1.72f);
+        Squad.hero(p,null,211,418,4.75f);
+        p.line(491,207,557,202,8,Y);p.line(541,203,571,200,4,W);
         flare(p,636,356,8,O,2.7f);
         flare(p,47,247,18,Y,1.23f);
     }
