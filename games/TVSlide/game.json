@@ -1,0 +1,10 @@
+{
+  "order": 170,
+  "namespace": "com.bigsinger.tvslide",
+  "activity": "com.bigsinger.tvslide.MainActivity",
+  "title": "数字华容道",
+  "subtitle": "沿着木纹，恢复数字顺序",
+  "minSdk": 19,
+  "prefix": "tvslide",
+  "arcade": true
+}
