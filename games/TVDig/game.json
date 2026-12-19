@@ -1,0 +1,10 @@
+{
+  "order": 260,
+  "namespace": "com.bigsinger.tvdig",
+  "activity": "com.bigsinger.tvdig.MainActivity",
+  "title": "矿洞挖宝",
+  "subtitle": "避开滚石，带着蓝晶返回升降机",
+  "minSdk": 19,
+  "prefix": "tvdig",
+  "arcade": true
+}
