@@ -1,0 +1,4 @@
+interface:
+  display_name: "TV Games 游戏开发"
+  short_description: "开发和评审 TV Games 合集与子游戏，验证遥控器、触控、存档和发布包"
+  default_prompt: "请用 $android-tv-game-dev 改进 TV Games 中的当前游戏，保留已有进度，检查遥控器单键操作、手机触控和 Release 兼容性。"
