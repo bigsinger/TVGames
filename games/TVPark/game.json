@@ -1,0 +1,10 @@
+{
+  "order": 250,
+  "namespace": "com.bigsinger.tvpark",
+  "activity": "com.bigsinger.tvpark.MainActivity",
+  "title": "停车场解堵",
+  "subtitle": "挪开货车，把红车送出停车场",
+  "minSdk": 19,
+  "prefix": "tvpark",
+  "arcade": true
+}
