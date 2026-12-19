@@ -1,0 +1,10 @@
+{
+  "order": 90,
+  "namespace": "com.bigsinger.tvsling",
+  "activity": "com.bigsinger.tvsling.MainActivity",
+  "title": "弹弓拆堡",
+  "subtitle": "拉开弹弓，摧毁机械堡垒",
+  "minSdk": 19,
+  "prefix": "tvsling",
+  "arcade": true
+}
