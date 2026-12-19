@@ -11,7 +11,7 @@ public abstract class Game implements Serializable {
     public static final int INK=0x091328, W=0xfff8e3,Y=0xffcd54,M=0x58ebc4,B=0x61cfff,
             V=0xad91ff,F=0xff676d,O=0xff964b,G=0xa7e365,SOFT=0xa8bfdc;
     public static final int[] COLORS={F,B,Y,M,V,O,G};
-    public final String title,topic;
+    public String title,topic;
     public final int color;
     public String[] modes,goals;
     public String keys="方向键移动", confirm="确认", detail="", status="", note="";
@@ -27,7 +27,9 @@ public abstract class Game implements Serializable {
     /** 游戏可独立换存档空间，避免删改模式后把旧局读成另一种玩法。 */
     public String storage(){return "arcade."+getClass().getName();}
     public void restored(){}
-    public static final int CHIP=0,WOOD=1,GLASS=2,WATER=3,STEEL=4,PLUCK=5,SLING=6,BLADE=7;
+    public String guide(){return "";}
+    public void releaseTouch(){}
+    public static final int CHIP=0,WOOD=1,GLASS=2,WATER=3,STEEL=4,PLUCK=5,SLING=6,BLADE=7,MOTOR=8;
     public int instrument(){return CHIP;}
     public abstract void key(int k);
     public void hold(int k){key(k);}

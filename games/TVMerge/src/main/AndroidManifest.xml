@@ -2,7 +2,7 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
-    <application android:label="数字合并" android:icon="@drawable/icon" android:banner="@drawable/banner"
+    <application android:label="2048" android:icon="@drawable/icon" android:banner="@drawable/banner"
         android:allowBackup="false" android:fullBackupContent="false" android:appCategory="game" android:isGame="true">
         <activity android:name="com.bigsinger.tvmerge.MainActivity" android:exported="true" tools:replace="android:exported">
             <intent-filter>

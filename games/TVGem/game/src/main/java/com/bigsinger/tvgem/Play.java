@@ -6,11 +6,12 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public String guide(){return "按 OK 选中一块，再按方向键与相邻块交换。\n横竖凑齐三个同类就能消除。没有消除的交换会弹回，不扣步。\n手机依次点两块，或再次点原处取消。";}
     @Override public int instrument(){return GLASS;}
     private static final long serialVersionUID=1;
     public Play(){
-        super("宝石三消","秘银矿场",V,
-              new String[]{"闪亮矿脉","冰封王冠","极光连锁"},
+        super("消消乐","缤纷连锁",V,
+              new String[]{"宝石矿脉","冰糖派对","水果冲刺"},
               new String[]{"二十五步收集七十五颗","三十步敲碎全部蓝冰","九十秒内获得三千分"});
     }
 
@@ -61,13 +62,16 @@ public final class Play extends Game {
         }
         return false;
     }
+    int origin,dest,travel;
+    boolean valid;
     void exchange(int z){
+        origin=cur;dest=z;travel=10;fx(1);
         picked=false;swap(cur,z);
-        if(!matches(true)){swap(cur,z);fx(2);msg("至少三颗连线");return;}
-        cur=z;if(mode!=2)moves--;chain=1;wait=15;fx(5);
+        valid=matches(true);if(!valid){swap(cur,z);return;}
+        cur=z;if(mode!=2)moves--;chain=1;wait=15;
     }
     public void key(int k){
-        if(wait+drop>0)return;
+        if(wait+drop+travel>0)return;
         idle=0;
         if(k==A){picked=!picked;fx(0);}
         else if(!picked)cur=next(cur,k);
@@ -75,7 +79,7 @@ public final class Play extends Game {
     }
     public void touch(float x,float y,boolean first){
         int z=hit(x,y);
-        if(!first||z<0||wait+drop>0)return;
+        if(!first||z<0||wait+drop+travel>0)return;
         idle=0;
         if(picked)for(int k=0;k<4;k++)if(z!=cur&&next(cur,k)==z){exchange(z);return;}
         picked=z!=cur||!picked;cur=z;
@@ -96,17 +100,30 @@ public final class Play extends Game {
     public void step(){
         status=mode==2?"剩余 "+clock(5400-t):"剩余 "+moves+" 步";
         detail=mode==1?"蓝冰 "+frozen:"收集 "+total;confirm=picked?"取消":"选择";keys=picked?"方向键交换":"移动光标";
+        if(travel>0){if(--travel==0)fx(valid?5:2);return;}
         if(wait>0){if(--wait==0)collapse();return;}
         if(drop>0){
             if(--drop>0)return;
             if(matches(true)){chain++;wait=13;return;}
-            if(!hint()){msg("矿脉已刷新");deal();}
+            if(!hint()){msg("图案已重排");deal();}
         }
         idle++;
         if(mode==0&&total>=75||mode==1&&frozen==0||mode==2&&score>=3000){note="采集完成";end(true);}
         else if(moves==0||mode==2&&t>=5400){note="采集结束";end(false);}
     }
     void gem(P p,int i,int x,int y,float s){
+        if(mode==2){p.fruit(i,x,y,58*s);return;}
+        if(mode==1){
+            p.push(x,y,s,(i%3-1)*30);int tint=COLORS[i];
+            if(i%2==0){
+                p.poly(tint,-11,0,-30,-14,-30,14);p.poly(tint,11,0,30,-14,30,14);
+                p.bead(0,0,20,tint);p.line(-9,9,9,-9,5,W);
+            }else{
+                p.tile(-16,-25,32,47,tint,14);
+                for(int k=-1;k<=1;k++)p.line(-11,k*10+4,11,k*10-4,4,W);
+            }
+            p.pop();return;
+        }
         p.push(x,y,s,i==1?45:0);int c=COLORS[i],n=3+i%4;
         if(i==4)n=8;if(i==5)n=10;
         for(int k=0;k<n;k++){
@@ -116,15 +133,26 @@ public final class Play extends Game {
         p.dot(0,0,15,c);p.star(-7,-8,7,W);p.pop();
     }
     public void paint(P p){
-        p.grad(0x1d113b,0x381d4b);
+        p.grad(mode==1?0x753165:mode==2?0x125347:0x1d113b,0x381d4b);
         for(int i=0;i<64;i++){
             int x=x(i),y=y(i);
             p.box(x-33,y-33,66,66,cur==i?(picked?M:Y):idle>360&&(i==h||i==j)?G:ice[i]?B:0x493764,10);
             p.box(x-28,y-28,56,56,ice[i]?0x417bb0:INK,8);
-            if(wait>0&&mark[i])p.star(x,y,32-wait,W);
+            if(travel>0&&(i==origin||i==dest))continue;
+            if(travel==0&&wait>0&&mark[i]){
+                p.star(x,y,32-wait,W);
+                for(int k=0;k<5;k++)p.dot(x+cosf(k*1.257f)*(35-wait),y+sinf(k*1.257f)*(35-wait),wait*.32f,COLORS[b[i]-1]);
+            }
             else if(y-drop*drop*fall[i]*68/196>15)gem(p,b[i]-1,x,y-drop*drop*fall[i]*68/196,.91f);
         }
-        p.text(chain>1?chain+" 连锁  ·  "+total+" 颗":"四连可消除整条矿脉",400,610,22,chain>1?Y:SOFT);
+        if(travel>0){
+            float v=1-travel*.1f;
+            float f=valid?v*v*(3-2*v):.84f*sinf(v*3.141593f);
+            int dx=(int)((x(dest)-x(origin))*f),dy=(int)((y(dest)-y(origin))*f);
+            gem(p,b[valid?origin:dest]-1,x(dest)-dx,y(dest)-dy,.85f);
+            gem(p,b[valid?dest:origin]-1,x(origin)+dx,y(origin)+dy,1);
+        }
+        p.text(chain>1?chain+" 连锁  ·  "+total+" 颗":"四连可清除整行或整列",400,610,22,chain>1?Y:SOFT);
     }
     public void cover(P p){
         p.grad(0x301759,0x682b63);

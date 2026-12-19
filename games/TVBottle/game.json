@@ -1,0 +1,10 @@
+{
+  "order": 360,
+  "namespace": "com.bigsinger.tvbottle",
+  "activity": "com.bigsinger.tvbottle.MainActivity",
+  "title": "倒瓶子",
+  "subtitle": "分离彩色水层，装满纯色玻璃瓶",
+  "minSdk": 19,
+  "prefix": "tvbottle",
+  "arcade": true
+}

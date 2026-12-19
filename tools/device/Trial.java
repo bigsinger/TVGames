@@ -23,7 +23,7 @@ public class Trial extends Instrumentation {
     void say(String msg){Bundle out=new Bundle();out.putString("stream",msg+"\n");sendStatus(0,out);}
     void sleep(int n){SystemClock.sleep(n);}
     void press(char c,int duration){
-        int k=new int[]{21,19,22,20,23,4}["LURDAB".indexOf(c)];
+        int k=new int[]{21,19,22,20,23,4,82}["LURDABH".indexOf(c)];
         long start=SystemClock.uptimeMillis();
         sendKeySync(new KeyEvent(start,start,0,k,0));sleep(duration);
         sendKeySync(new KeyEvent(start,SystemClock.uptimeMillis(),1,k,0));inputs++;sleep(78);
@@ -61,9 +61,104 @@ public class Trial extends Instrumentation {
         }
         board[best]=0;return false;
     }
+    void drag(float x,float y,float u,float v)throws Exception{
+        View view=active.getWindow().getDecorView();
+        float scale=Math.min(view.getWidth()/1280f,view.getHeight()/720f);
+        float x0=(view.getWidth()-1280*scale)/2,y0=(view.getHeight()-720*scale)/2;
+        long start=SystemClock.uptimeMillis();
+        for(int i=0;i<=5;i++){
+            int type=i==0?MotionEvent.ACTION_DOWN:i==5?MotionEvent.ACTION_UP:MotionEvent.ACTION_MOVE;
+            MotionEvent e=MotionEvent.obtain(start,SystemClock.uptimeMillis(),type,
+                    x0+scale*(x+(u-x)*i/5),y0+scale*(y+(v-y)*i/5),0);
+            e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+            sendPointerSync(e);e.recycle();sleep(22);
+        }
+        sleep(140);
+    }
+    void touchCase(String id)throws Exception{
+        drag(64,60,64,60);
+        if(!stats().startsWith("page=5 "))throw new IOException("触摸帮助未展开");
+        int before=id.equals("TVTank")?0:n("t");sleep(130);
+        if(!id.equals("TVTank")&&before!=n("t"))throw new IOException("帮助未暂停");
+        drag(620,580,620,580);
+        if(!stats().startsWith("page=1 "))throw new IOException("触摸帮助未关闭");
+        if(id.equals("TVMerge")){
+            before=n("steps");
+            drag(550,320,883,320);drag(810,331,510,331);
+            if(n("steps")==before)throw new IOException("滑动无响应");
+        }else if(id.equals("TVRace")){
+            drag(735,300,755,300);
+            Object m=field(game(),"meters");sleep(330);
+            if(!m.equals(field(game(),"meters")))throw new IOException("松手后仍在行驶");
+        }else if(id.equals("TVTank"))drag(815,320,815,320);
+        say("touch "+label+" "+stats());
+    }
+    void effect(String id)throws Exception{
+        if(id.equals("TVTetrisOld")){drag(80,220,80,220);snap(4);return;}
+        if(id.equals("TVMinesOld")){
+            drag(292,550,292,550);
+            Dialog help=(Dialog)field(active,"modal");
+            if(help==null||!help.isShowing())throw new IOException("原版扫雷帮助未打开");
+            snap(4,help.getWindow());press('B',30);return;
+        }
+        if(id.equals("TVTank")){
+            touchCase(id);snap(4);
+            press('B',40);snap(5);press('A',30);return;
+        }
+        if(id.equals("TVGem")){
+            // 找一次非法交换，检查动画结束后没有扣步或改变棋盘。
+            Object g=game();
+            int[] b=((int[])field(g,"b")).clone();
+            int left=n("moves");
+            for(int i=0;i<63;i++){
+                if(i%8==7||b[i]==b[i+1])continue;
+                int[] tmp=b.clone();tmp[i]=b[i+1];tmp[i+1]=b[i];
+                boolean match=false;
+                for(int j=0;j<64;j++)for(int d:new int[]{1,8})
+                    if((d==1?j%8:j/8)<6&&tmp[j]==tmp[j+d]&&tmp[j]==tmp[j+d*2])match=true;
+                if(match)continue;
+                seek(n("cur"),i,8);press('A',28);press('R',18);snap(4);sleep(260);
+                if(n("moves")!=left||!java.util.Arrays.equals(b,(int[])field(g,"b")))
+                    throw new IOException("无效交换未正确回弹");
+                snap(5);break;
+            }
+        }else if(id.equals("TVLink")){
+            int i=n("h1"),j=n("h2");
+            seek(n("cur"),i,10);press('A',26);seek(i,j,10);press('A',23);snap(4);sleep(330);
+        }
+    }
     void act(String id)throws Exception{
         Object g=game();
-        if(id.equals("TVPlane")||id.equals("TVBrick")){
+        if(id.equals("TVBottle")){
+            for(int j=0;j<2&&n("solved")==0;j++){
+                int action=((int[])field(g,"route"))[n("steps")];
+                int i=action/10,z=action%10,w=n("cols");
+                for(int target:new int[]{i,z}){
+                    int start=n("cur");
+                    if(start/w!=target/w)press(start<target?'D':'U',30);
+                    seek(n("cur"),target,w);press('A',30);
+                }
+                sleep(500);
+                if(n("flow")!=0||n("source")>=0)throw new IOException("倒水未完成");
+            }
+        }else if(id.equals("TVGlide")){
+            Method center=g.getClass().getDeclaredMethod("center",int.class);center.setAccessible(true);
+            int until=n("pass")+2;
+            for(int r=0;r<460&&n("result")==0&&n("pass")<until;r++){
+                float[] xx=(float[])field(g,"xx");int nearest=0;
+                for(int k=1;k<3;k++)if(xx[nearest]<118||xx[k]>=118&&xx[k]<xx[nearest])nearest=k;
+                float target=(Float)center.invoke(g,nearest);
+                if(!(Boolean)field(g,"flying")||(Float)field(g,"y")>target+28&&(Float)field(g,"vy")>0)press('A',28);
+                else sleep(22);
+            }
+        }else if(id.equals("TVPong")){
+            for(int r=0;r<80&&n("result")==0;r++){
+                if(!(Boolean)field(g,"moving"))press('A',30);
+                float y=(Float)field(g,"y"),left=(Float)field(g,"left");
+                if(Math.abs(y-left)>42)press(y<left?'U':'D',28);
+                else sleep(55);
+            }
+        }else if(id.equals("TVPlane")||id.equals("TVBrick")){
             boolean air=id.equals("TVPlane");int stop=n("t")+(air?348:305);
             for(int j=0;j<270&&n("t")<stop&&n("result")==0;j++){
                 float x=((Number)field(g,air?"x":"bar")).floatValue();
@@ -156,7 +251,7 @@ public class Trial extends Instrumentation {
             int selected=(Integer)field(profile,"selected");g=((Object[])field(profile,"slots"))[selected];
         }
         StringBuilder s=new StringBuilder("page="+field(view,"page"));
-        for(String f:"mode t score level result status detail note moves pairs placed hits x y hp lives life reached caught hero player count aim n attempts total phase strength difficulty ate enemy turns fish pass shield boss kills checked roll turn gold forge anim hearts skip".split(" ")){
+        for(String f:"mode t score level result status detail note moves pairs placed hits x y hp lives life reached caught hero player count aim n attempts total phase strength difficulty ate enemy turns meters speed collected stars flow steps boxes pass shield boss kills checked roll turn gold forge anim hearts skip".split(" ")){
             Object v=field(g,f);if((v instanceof Number||v instanceof Boolean||v instanceof String)&&!v.toString().isEmpty())s.append(" ").append(f).append("=").append(v);
         }
         if(profile!=null&&g!=null){
@@ -165,10 +260,11 @@ public class Trial extends Instrumentation {
         }
         return s.toString();
     }
-    void snap(int n)throws Exception{
+    void snap(int n)throws Exception{snap(n,active.getWindow());}
+    void snap(int n,Window window)throws Exception{
         final CountDownLatch latch=new CountDownLatch(1);int[] result={-1};
         Bitmap pic=Bitmap.createBitmap(800,450,Bitmap.Config.ARGB_8888);
-        runOnMainSync(()->PixelCopy.request(active.getWindow(),pic,r->{result[0]=r;latch.countDown();},new Handler(Looper.getMainLooper())));
+        runOnMainSync(()->PixelCopy.request(window,pic,r->{result[0]=r;latch.countDown();},new Handler(Looper.getMainLooper())));
         if(!latch.await(4,TimeUnit.SECONDS)||result[0]!=0)throw new IOException("PixelCopy "+result[0]);
         ByteArrayOutputStream dst=new ByteArrayOutputStream();pic.compress(Bitmap.CompressFormat.JPEG,76,dst);pic.recycle();
         String jpeg=Base64.encodeToString(dst.toByteArray(),Base64.NO_WRAP);
@@ -204,6 +300,7 @@ public class Trial extends Instrumentation {
                 if(id.equals("TVTank"))ctx.deleteFile("campaign.bin");
                 Intent launch=new Intent().setClassName(ctx,cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);
                 active=startActivitySync(launch);sleep(385);
+                if(label.equals("TVTank-0"))snap(6);
                 for(int j=0;j<mode;j++)press('D',28);
                 if(!id.endsWith("Old")&&!id.equals("TVHub"))press('A',30);sleep(165);streams=missed=inputs=0;events="";int shot=0;
                 if(id.equals("TVBoard")){
@@ -215,6 +312,8 @@ public class Trial extends Instrumentation {
                 for(int j=1;j<step.length;j++){
                     String token=step[j];
                     if(token.equals("@"))snap(++shot);
+                    else if(token.equals("!"))effect(id);
+                    else if(token.equals("%"))touchCase(id);
                     else if(token.equals("*"))act(id);
                     else if(Character.isDigit(token.charAt(0)))sleep(Integer.parseInt(token));
                     else if(token.length()>1&&Character.isDigit(token.charAt(1)))press(token.charAt(0),Integer.parseInt(token.substring(1)));

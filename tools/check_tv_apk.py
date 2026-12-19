@@ -52,6 +52,19 @@ def check(args):
             failures.append(message)
 
     require(r"^leanback-launchable-activity: name='[^']+'", "未检测到电视启动入口")
+    if package == "com.bigsinger.tvgames":
+        manifest = run([aapt, "dump", "xmltree", args.apk.resolve(), "AndroidManifest.xml"])
+        for kind in ("LAUNCHER", "LEANBACK_LAUNCHER"):
+            entries = [line for line in manifest.splitlines()
+                       if f'"android.intent.category.{kind}"' in line]
+            if len(entries) != 1:
+                failures.append(f"合集 {kind} 应只有一个入口，实际 {len(entries)}")
+        require(r"^launchable-activity: name='com\.bigsinger\.tvgames\.LobbyActivity'", "手机入口必须是大厅")
+        require(r"^leanback-launchable-activity: name='com\.bigsinger\.tvgames\.LobbyActivity'", "电视入口必须是大厅")
+        if "INSTALL_SHORTCUT" in manifest or "REQUEST_INSTALL_PACKAGES" in manifest:
+            failures.append("合集不得请求创建快捷方式或安装子包")
+        if not failures:
+            print("电视和手机均只有一个大厅入口")
     require(r"^(?:application|leanback-launchable-activity): .*banner='[^']+'", "未检测到电视横幅")
     require(r"^\s*uses-feature-not-required: name='android\.hardware\.touchscreen'",
             "未明确声明触摸屏可选")

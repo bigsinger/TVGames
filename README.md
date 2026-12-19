@@ -1,16 +1,19 @@
 # TV Games 电视游戏厅
 
-在 Android 电视、盒子和横屏手机上离线游玩。只装 [TVGames 合集 APK](release/) 就能玩全部 27 款游戏。也可以按[游戏索引](docs/游戏索引.md)中的代号找到独立版。
+在 Android 电视、盒子和横屏手机上离线游玩。只装 [TVGames 合集 APK](release/) 就能玩全部 28 款游戏。也可以按[游戏索引](docs/游戏索引.md)中的代号找到独立版。
 
-![大厅中的坦克大战、俄罗斯方块和扫雷](docs/images/lobby.jpg)
+![大厅中的坦克大战、俄罗斯方块和扫雷](docs/images/lobby49.jpg)
 
 **左右选择，上下翻页，短按 OK 进入，长按 OK 看总览。** 手机点右上角「总览」可从一屏中选游戏。存档按应用隔离，合集和独立版可以同时安装。详见[使用帮助](docs/使用帮助.md)。
+
+**只想在桌面保留一个图标**　只安装文件名以 `TVGames-release-` 开头的合集。开发机可用 `.\tools\install-hub.ps1` 覆盖安装到雷电。独立版需要单独图标和数据空间。
 
 ## 从这里开始
 
 | 想玩 | 游戏与操作 |
 | --- | --- |
 | 动作与射击 | [飞机大战](games/TVPlane/使用帮助.md) 自动连射、[打砖块](games/TVBrick/使用帮助.md) 五类砖阵、[星轨弹珠](games/TVMarble/使用帮助.md) 长按寻找同色珠 |
+| 休闲 | [倒瓶子](games/TVBottle/使用帮助.md) 分色装瓶、[2048](games/TVMerge/使用帮助.md) 三档目标、[连连看](games/TVLink/使用帮助.md) 两折配对、[消消乐](games/TVGem/使用帮助.md) 交换连锁 |
 | 益智 | [推箱子](games/TVSokoban/使用帮助.md) 36 张新地图、[贪吃蛇](games/TVSnake/使用帮助.md) 五种规则、[数独](games/TVSudoku/使用帮助.md) 24 题 |
 | 剧情与探索 | [魔塔 · 守灯人](games/TVTower/使用帮助.md) 十二层剧情、[弹弓拆堡](games/TVSling/使用帮助.md) 三种弹药 |
 | 棋类 | [棋局雅集](games/TVBoard/使用帮助.md) 七个棋种、五档人机难度 |
@@ -18,9 +21,9 @@
 
 | 双巨车 | 协同破阵 | 魔塔工坊 |
 | --- | --- | --- |
-| ![绕过巨车装甲](docs/images/twins.jpg) | ![电脑僚车拆塔](docs/images/team.jpg) | ![兑换装备](docs/images/tower.jpg) |
+| ![绕过巨车装甲](docs/images/twins49.jpg) | ![电脑僚车拆塔](docs/images/team49.jpg) | ![兑换装备](docs/images/tower49.jpg) |
 
-[全部游戏与模式](docs/游戏索引.md) · [逐模式试玩](docs/逐模式试玩.md) · [验证记录](docs/本轮验证.md)
+[全部游戏与模式](docs/游戏索引.md) · [逐模式试玩](docs/新版验证.md#雷电逐模式记录) · [验证记录](docs/新版验证.md)
 
 ## 开发与发布
 

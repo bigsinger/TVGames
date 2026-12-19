@@ -44,6 +44,7 @@ public final class ArcadeCheck extends P {
                                 if(input.nextInt(4)==0){
                                     g.touch(input.nextInt(800),input.nextInt(640),true);
                                     if(g.result==0)g.touch(input.nextInt(800),input.nextInt(640),false);
+                                    g.releaseTouch();
                                 }else{
                                     int key=input.nextInt(5);
                                     if(key<4)g.held=key;
@@ -60,6 +61,7 @@ public final class ArcadeCheck extends P {
                                 byte[] data=g.snapshot();
                                 Game restored=Game.read(data,type);
                                 restored.resetInput();
+                                restored.restored();
                                 if(restored.score!=g.score||restored.level!=g.level||restored.t!=g.t||restored.mode!=mode)
                                     throw new AssertionError("存档关键数据不一致");
                                 g=restored;restores++;g.paint(canvas);

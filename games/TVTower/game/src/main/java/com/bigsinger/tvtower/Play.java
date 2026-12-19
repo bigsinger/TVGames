@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public String guide(){return "收集钥匙开门。遇敌先看预计损失，确认再战，避开高消耗路线。\n可以返回下层收集资源，在商店用上下挑选装备。";}
     @Override public int instrument(){return BLADE;}
     private static final long serialVersionUID=1;
     public Play(){

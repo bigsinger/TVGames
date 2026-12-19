@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public String guide(){return "每行、每列、每个九宫都要填入 1 至 9，不能重复。\n选格按 OK 打开数字盘，选好再按 OK。用清空擦掉自填数字。";}
     @Override public int instrument(){return WOOD;}
     private static final long serialVersionUID=1;
     public Play(){

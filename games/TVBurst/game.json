@@ -3,7 +3,7 @@
   "namespace": "com.bigsinger.tvburst",
   "activity": "com.bigsinger.tvburst.MainActivity",
   "title": "泡泡爆破",
-  "subtitle": "预判水花路线，连环清理木箱",
+  "subtitle": "连锁水柱，击破铁箱收集强化",
   "minSdk": 19,
   "prefix": "tvburst",
   "arcade": true

@@ -6,24 +6,26 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public String guide(){return "方向键跳一格，OK 也能向前跳。绿色箭头表示落脚处暂时安全。\n在水面必须踩住浮台，靠近岸边时注意漂移。";}
     @Override public int instrument(){return WATER;}
     private static final long serialVersionUID=1;
     public Play(){
         super("青蛙过河","荷塘渡口",G,
-              new String[]{"荷塘归家","三莲争渡","急流探险"},
-              new String[]{"穿过公路和河道到达北岸","分别点亮北岸的三朵莲花","九十秒内完成三次过河"});
+              new String[]{"荷塘归家","莲池寻花","雪岭快线"},
+              new String[]{"穿过公路和河道到达北岸","踩浮叶横渡莲池，点亮三朵花","躲列车、跳浮冰，120 秒过河三次"});
     }
 
     float x=400;int row=8,hearts=4,jump,cool,reached;boolean[] flower=new boolean[3];
     int y(int r){return 48+68*r;}
-    float speed(int r){return (r%2==0?1:-1)*(.67f+(r*5%4)*.24f+min(2,level-1)*.13f+(mode==2?.28f:0));}
+    boolean water(int r){return r>0&&r<8&&r!=4&&(mode==1||r<4);}
+    float speed(int r){return (mode==1?.79f:mode==2&&r>4?1.32f:1)* (r%2==0?1:-1)*(.67f+(r*5%4)*.24f+min(2,level-1)*.13f+(mode==2?.28f:0));}
     float offset(int r){return (r*131+t*speed(r))%360;}
     float distance(float u,int r){return abs(u-offset(r)-360*round((u-offset(r))/360));}
-    boolean safe(float u,int r){return r==4||r==8||r==0||(r<4?distance(u,r)<=103:distance(u,r)>=64);}
+    boolean safe(float u,int r){return r==4||r==8||r==0||(water(r)?distance(u,r)<=103:distance(u,r)>=(mode==2?91:64));}
     public void init(){keys="四向跳跃";confirm="向前跳";}
     void back(){x=400;row=8;cool=32;jump=0;}
     void miss(){
-        msg(row>4?"留意来车  ·  等待绿箭头":"看准木筏再跳");back();fx(3);if(--hearts==0){status="爱心 × 0";note="未能过河";end(false);}
+        msg(mode==1?"看准浮叶，等待绿箭头":mode==2?"避开列车，看准浮冰":row>4?"留意来车  ·  等待绿箭头":"看准木筏再跳");back();fx(3);if(--hearts==0){status="爱心 × 0";note="未能过河";end(false);}
     }
     public void key(int k){
         if(cool>0||jump>0)return;
@@ -44,10 +46,10 @@ public final class Play extends Game {
     }
     public void step(){
         if(cool>0)cool--;if(jump>0)jump--;
-        if(row>0&&row<4)x+=speed(row);
+        if(water(row))x+=speed(row);
         if(x<16||x>784||!safe(x,row))miss();
-        status="爱心 × "+hearts;detail=mode==2?"余 "+clock(5400-t):"到达 "+reached+" 次";
-        if(mode==2&&t>=5400){note="急流超时";end(false);}
+        status="爱心 × "+hearts;detail=mode==2?"余 "+clock(7200-t):"到达 "+reached+" 次";
+        if(mode==2&&t>=7200){note="雪岭超时";end(false);}
     }
     public void touch(float u,float v,boolean first){
         if(!first)return;u-=x;v-=y(row);key(abs(u)>abs(v)?u<0?L:R:v>24?D:U);
@@ -57,7 +59,7 @@ public final class Play extends Game {
             int slot=round((x-160)/240);
             return mode!=1||slot>=0&&slot<3&&!flower[slot]&&abs(x-160-slot*240)<=64;
         }
-        if(r<4)return distance(x,r)<97;
+        if(water(r))return distance(x,r)<97;
         if(r==4)return true;
         float next=x-speed(r)*12;
         return safe(x,r)&&safe(next,r);
@@ -69,13 +71,27 @@ public final class Play extends Game {
         p.oval(0,4,22,16,G);p.oval(0,10,15,9,0xffefa6);p.line(-6,3,6,3,3,0x405336);
     }
     void raft(P p,float x,float y){
+        if(mode==1){
+            for(int j=-1;j<=1;j++){
+                float u=x+71*j;
+                p.oval(u,y+4,42,25,0x104751);p.oval(u,y,42,24,0x57b765);
+                p.oval(u,y-4,35,17,0x85d569);
+                for(int k=-1;k<2;k++)p.line(u,y,u-25,y+k*13,2,0x439d5b);
+                p.poly(0x164c65,u,y,u+44,y-7,u+44,y+8);
+            }
+            p.dot(x-8,y-8,5,W);return;
+        }
+        if(mode==2){
+            p.tile(x-111,y-23,222,43,0x9ddffa,15);
+            p.poly(W,x-98,y-13,x-30,y-18,x+5,y+9,x+91,y+1,x+86,y+13,x-97,y+11);return;
+        }
         p.tile(x-111,y-23,222,43,0x9e5831,13);
         for(int i=0;i<3;i++)p.box(x-104,y-19+i*13,208,10,0xd59053,5);
         p.rect(x-76,y-22,11,45,0x653f35);p.rect(x+65,y-22,11,45,0x653f35);
     }
     public void paint(P p){
-        p.grad(0x186857,0x1e7743);
-        p.rect(0,82,800,204,0x136080);p.rect(0,354,800,204,0x2b3446);
+        p.grad(mode==2?0x9fbfde:0x186857,mode==2?0x89b5d4:0x1e7743);
+        p.rect(0,82,800,204,0x136080);p.rect(0,354,800,204,mode==1?0x164c65:mode==2?0xd3eafa:0x2b3446);
         for(int i=0;i<50;i++)p.oval((i*117+t*.5f)%820,91+i*57%185,12,2,0x2786a4);
         for(int i=0;i<3;i++){
             int x=160+240*i;p.oval(x,46,58,26,0x358d45);
@@ -83,10 +99,20 @@ public final class Play extends Game {
         }
         for(int r=1;r<8;r++){
             if(r==4)continue;
-            if(r>5)for(int i=0;i<15;i++)p.rect(57*i,y(r)-35,32,3,SOFT);
+            if(mode==2&&r>4){
+                for(int j=0;j<32;j++)p.rect(25*j,y(r)-22,11,44,0x856659);
+                for(int j=-1;j<=1;j+=2)p.rect(0,y(r)+j*14,800,5,0x4d6274);
+            }
+            if(mode==0&&r>5)for(int i=0;i<15;i++)p.rect(57*i,y(r)-35,32,3,SOFT);
             for(int i=-1;i<=4;i++){
                 float u=offset(r)+360*i;if(u<-120||u>920)continue;
-                if(r<4)raft(p,u,y(r));
+                if(water(r))raft(p,u,y(r));
+                else if(mode==2){
+                    p.push(u,y(r),1,r%2==0?0:180);
+                    p.tile(-76,-23,155,42,0xb33746,10);p.box(-69,-19,132,32,W,6);
+                    for(int j=-2;j<=2;j++)p.box(23*j-12,-14,16,23,0x263853,4);
+                    p.dot(73,7,5,Y);p.dot(73,-11,5,Y);p.pop();
+                }
                 else{
                     p.push(u,y(r),1,r%2==0?0:180);p.box(-32,-30,65,60,INK,9);
                     p.tile(-52,-23,104,42,r==5?O:r==6?B:F,9);
@@ -95,6 +121,7 @@ public final class Play extends Game {
                 }
             }
         }
+        if(mode==2)for(int j=0;j<53;j++)p.dot((j*141+t*.31f)%805,(j*63+t*.74f)%650,1+j%3,W);
         if(row>0&&cool==0){
             float v=y(row-1);
             boolean ok=landing(row-1);

@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public String guide(){return "把数字从左到右、从上到下排好，空格留在右下角。\n按亮起的箭头移动空格，旁边木牌会滑入空格。手机点木牌。\n绿色圆钉表示已经放对。先拼第一行，走错按 OK 撤销。";}
     @Override public int instrument(){return WOOD;}
     private static final long serialVersionUID=1;
     public Play(){
@@ -17,14 +18,14 @@ public final class Play extends Game {
     int n,blank,steps,from,to,motion;
     int[] tiles,proof;
     ArrayList<int[]> log=new ArrayList<>();
-    public void init(){n=3+mode;repeat=true;keys="移动空位";confirm="撤销";layout();}
+    public void init(){n=3+mode;repeat=false;keys="箭头移动空格";confirm="撤销";layout();}
     void layout(){
         tiles=new int[n*n];log.clear();steps=motion=0;
         for(int i=0;i<n*n-1;i++)tiles[i]=i+1;
-        blank=n*n-1;proof=new int[(n-2)*10+level*6];
+        blank=n*n-1;proof=new int[n==3&&level==1?3:(n-2)*10+level*6];
         int last=-4;
         for(int i=0;i<proof.length;i++){
-            int k=rand(4);
+            int k=proof.length==3?new int[]{L,U,L}[i]:rand(4);
             while(!can(k)||last==(k+2)%4)k=(k+1)%4;
             move(k);last=k;proof[proof.length-i-1]=(k+2)%4;
         }
@@ -39,7 +40,10 @@ public final class Play extends Game {
     }
     int correct(){int r=0;for(int i=0;i<n*n;i++)if(tiles[i]==i+1)r++;return r;}
     void hud(){status="归位 "+correct()+" / "+(n*n-1);detail="步数  "+steps;}
+    int solved;
+    public void restored(){repeat=false;}
     public void key(int k){
+        if(solved>0||result!=0)return;
         if(k==A){
             if(log.isEmpty())return;
             move(log.remove(log.size()-1)[0]);steps--;
@@ -50,15 +54,15 @@ public final class Play extends Game {
         fx(0);hud();
         if(correct()==n*n-1){
             score+=max(100,3000-steps*8);
-            if(level==3){note="全部木牌归位";end(true);}
-            else{level++;layout();fx(8);msg("下一盘");}
+            if(level==3){motion=0;note="全部木牌归位";end(true);}
+            else{solved=65;motion=0;fx(8);msg("顺序正确  ·  下一盘");}
         }
     }
-    public void step(){if(motion>0)motion--;}
+    public void step(){if(motion>0)motion--;if(solved>0&&--solved==0){level++;layout();notice=0;}}
     public void touch(float x,float y,boolean first){
-        if(!first||x<122||x>=678||y<42||y>=598)return;
-        int tile=(int)((x-122)*n/556)+n*(int)((y-42)*n/556);
-        for(int k=0;k<4;k++)if(can(k)&&tile==blank+DX[k]+n*DY[k])key(k);
+        if(!first||x<27||x>=563||y<52||y>=588)return;
+        int tile=(int)((x-27)*n/536)+n*(int)((y-52)*n/536);
+        for(int k=0;k<4;k++)if(can(k)&&tile==blank+DX[k]+n*DY[k]){key(k);return;}
     }
     void wood(P p){
         p.grad(0x49293a,0x211c2d);
@@ -75,14 +79,28 @@ public final class Play extends Game {
         p.dot(x+s*.84f,y+s*.15f,s*.055f,right?0x35825a:0xc98c4e);
     }
     public void paint(P p){
-        wood(p);p.tile(105,24,590,586,0x955639,16);p.box(116,36,568,568,0x291923,12);
-        float s=556f/n;
+        wood(p);p.tile(11,36,568,564,0x955639,16);p.box(21,46,548,548,0x291923,12);
+        float s=536f/n;
         for(int i=0;i<n*n;i++){
             float a=i%n,b=i/n;
             if(i==to&&motion>0){a+=(from%n-a)*motion/7;b+=(from/n-b)*motion/7;}
-            if(tiles[i]!=0)tile(p,124+a*s,44+b*s,s-4,tiles[i],tiles[i]==i+1);
+            if(tiles[i]!=0)tile(p,29+a*s,54+b*s,s-4,tiles[i],tiles[i]==i+1);
         }
-        for(int j=0;j<4;j++)if(can(j))p.text(new String[]{"←","↑","→","↓"}[j],122+(blank%n+.5f+.29f*DX[j])*s,42+(blank/n+.5f+.29f*DY[j])*s,s*.2f,Y);
+        if(motion==0&&solved==0)for(int j=0;j<4;j++)if(can(j)){
+            float x=27+(blank%n+.5f+.34f*DX[j])*s,y=52+(blank/n+.5f+.34f*DY[j])*s;
+            p.dot(x,y,s*.127f,0xffda7f);p.text(new String[]{"←","↑","→","↓"}[j],x,y,s*.19f,INK);
+        }
+        p.text("目标顺序",691,139,26,Y);
+        float r=180f/n;
+        for(int i=0;i<n*n;i++){
+            float x=601+i%n*r,y=178+i/n*r;
+            p.box(x,y,r-3,r-3,tiles[i]==i+1?0x8ee4b4:i==n*n-1?0x211721:0xfbc58d,5);
+            if(i<n*n-1)p.text(""+(i+1),x+r*.46f,y+r*.46f,r*.53f,INK);
+        }
+        p.text("右下角留空",691,389,21,W);
+        p.text("方向键移空格",691,466,23,Y);
+        p.text("点相邻木牌",691,507,21,W);
+        p.text("绿点表示归位",691,548,21,M);
     }
     public void cover(P p){
         wood(p);p.push(346,230,1,10);

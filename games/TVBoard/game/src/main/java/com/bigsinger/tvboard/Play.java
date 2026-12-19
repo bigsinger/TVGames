@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public String guide(){return "先选电脑难度。跟随棋盘亮点选落点，选中的棋子再按一次可取消。\n围棋在顶行再按上可停手。飞行棋先掷骰，再切换可动棋子。\n终局可用左右逐手复盘。";}
     @Override public int instrument(){return WOOD;}
     private static final long serialVersionUID=1;
     public Play(){

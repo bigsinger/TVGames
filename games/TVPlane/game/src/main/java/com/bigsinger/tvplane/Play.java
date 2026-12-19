@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public String guide(){return "默认持续开火，方向键轻按微调，长按移动。\n敌弹密集时按 OK 清弹并短暂护盾。手机拖动飞机。";}
     @Override public int instrument(){return STEEL;}
     private static final long serialVersionUID=1;
     public Play(){

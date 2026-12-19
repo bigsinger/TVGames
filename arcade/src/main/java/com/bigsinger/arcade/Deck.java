@@ -14,11 +14,11 @@ import static com.bigsinger.arcade.P.*;
 
 @SuppressLint("ViewConstructor")
 final class Deck extends View {
-    private static final int MENU=0,PLAY=1,PAUSE=2,OVER=3,RESET=4;
+    private static final int MENU=0,PLAY=1,PAUSE=2,OVER=3,RESET=4,HELP=5;
     private static final String[] END={"再来一局","选择模式","退出游戏"};
     private static final String[] ASK={"取消","确认重新开始"};
     private static final String[] ARROWS={"←","↑","→","↓"};
-    private static final int[] X={1087,1149,1211,1149}, H={457,394,457,520};
+    private static final int[] X={58,120,182,120}, H={514,452,514,576};
     private final PlayActivity host;
     private final SharedPreferences prefs;
     private final Surface p=new Surface();
@@ -27,8 +27,16 @@ final class Deck extends View {
     private final long[] lastSound=new long[10];
     private int variation;
     private static final int HOLD=780, SHOW=2280, UNLOCK=2680;
-    private final String[] pause={"继续游戏","音效","重新开始","选择模式","保存并退出"};
+    private final String[] pause={"继续游戏","音效","重新开始","选择模式","保存并退出","？  玩法帮助"};
     private Game game;
+    private boolean touchPad,onBoard;
+    private int helpReturn;
+    private float scale,fieldX,fieldY;
+    private void help(){
+        if(page==HELP){change(helpReturn);return;}
+        if(page!=PLAY&&page!=PAUSE)return;
+        helpReturn=page;change(HELP);save();
+    }
     private int page,focus,best,heldFor,primary=-1,secondary=-1;
     private boolean muted,failed,blocked;
     private long last,residual,lastBack,entered;
@@ -59,6 +67,13 @@ final class Deck extends View {
                 ids[3]=com.bigsinger.arcade.R.raw.arc_splash;
                 ids[5]=com.bigsinger.arcade.R.raw.arc_ripple;
                 ids[9]=com.bigsinger.arcade.R.raw.arc_bloop;
+                break;
+            case MOTOR:
+                ids[1]=com.bigsinger.arcade.R.raw.arc_engine;
+                ids[2]=com.bigsinger.arcade.R.raw.arc_pass;
+                ids[3]=com.bigsinger.arcade.R.raw.arc_metal;
+                ids[5]=com.bigsinger.arcade.R.raw.arc_brake;
+                ids[9]=com.bigsinger.arcade.R.raw.arc_rev;
                 break;
             case STEEL:
                 ids[1]=com.bigsinger.arcade.R.raw.arc_pulse;
@@ -106,11 +121,12 @@ final class Deck extends View {
         lastSound[id]=now;
         float gain=id==0?.42f:id==1||id==2?.48f:id==3?.55f:.77f;
         if(interval<185)gain*=.72f;
+        if(game.instrument()==MOTOR&&(id==1||id==2||id==5||id==9))gain*=id==9?.32f:.53f;
         float rate=(id<4||id==5||id==9)?1f+((variation++*7)%9-4)*.013f:1f;
         audio.play(sounds[id],gain,gain,id==6||id==7?4:id>=3?2:1,0,rate);
     }
     private void change(int state){
-        game.resetInput();
+        game.resetInput();onBoard=false;
         game.held=primary=secondary=-1;last=residual=0;
         focus=state==MENU?game.mode:0;
         page=state;entered=SystemClock.uptimeMillis();
@@ -124,7 +140,7 @@ final class Deck extends View {
             try{
                 Game old=Game.read(Base64.decode(s,Base64.NO_WRAP),game.getClass());
                 if(old.mode!=mode)throw new IOException();
-                old.modes=game.modes;old.goals=game.goals;
+                old.title=game.title;old.topic=game.topic;old.modes=game.modes;old.goals=game.goals;
                 old.restored();game=old;
             }catch(Exception e){
                 blocked=!prefs.edit().putString("backup."+mode+"."+System.currentTimeMillis(),s).commit();
@@ -150,7 +166,7 @@ final class Deck extends View {
         failed=!e.commit();return !failed;
     }
     void suspend(){
-        if(page==PLAY||page==RESET)change(PAUSE);
+        if(page==PLAY||page==RESET||page==HELP)change(PAUSE);
         if(page==PAUSE)save();
         audio.autoPause();
     }
@@ -177,6 +193,11 @@ final class Deck extends View {
     }
     void up(int k){if(game.held==k)game.held=-1;}
     void down(int k){
+        if(k==6||page==HELP){
+            lastBack=0;
+            if(k>=A)help();
+            return;
+        }
         if(k==5){back();return;}
         lastBack=0;
         if(page==PLAY){
@@ -204,16 +225,18 @@ final class Deck extends View {
             case 2:change(RESET);break;
             case 3:if(save()){prefs.edit().putBoolean("resume",false).apply();change(MENU);}break;
             case 4:if(save())host.finish();break;
+            case 5:help();break;
         }
     }
     private void fresh(){
         int m=game.mode;game=host.create();game.start(m,(int)System.nanoTime());
         change(PLAY);save();
     }
-    private int rows(){return page==MENU?game.modes.length:page==PAUSE?5:page==RESET?2:3;}
+    private int rows(){return page==MENU?game.modes.length:page==PAUSE?pause.length:page==RESET?2:3;}
     private int pitch(){return rows()>=7?79:90;}
     private int first(){return page==MENU?376-rows()*pitch()/2:411-rows()*34;}
     private int pad(float x,float y){
+        if(!touchPad)return -1;
         for(int k=0;k<4;k++)if(Math.abs(x-X[k])<31&&Math.abs(y-H[k])<31)return k;
         return -1;
     }
@@ -227,11 +250,12 @@ final class Deck extends View {
         int a=e.getActionMasked(),i=e.getActionIndex(),id=e.getPointerId(i);
         float x=(e.getX(i)-ox)/zoom,y=(e.getY(i)-oy)/zoom;
         if(a==MotionEvent.ACTION_CANCEL){
-            primary=secondary=game.held=-1;
+            primary=secondary=game.held=-1;game.resetInput();onBoard=false;
         }else if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_POINTER_UP){
-            if(id==primary){primary=-1;game.held=-1;}
+            if(id==primary){primary=-1;game.held=-1;if(onBoard)game.releaseTouch();onBoard=false;check();}
             if(id==secondary)secondary=-1;
         }else if(a==MotionEvent.ACTION_DOWN||a==MotionEvent.ACTION_POINTER_DOWN){
+            if(page==HELP){if(a==MotionEvent.ACTION_DOWN)help();return true;}
             if(page!=PLAY){
                 if(a!=MotionEvent.ACTION_DOWN)return true;
                 if(page==OVER&&SystemClock.uptimeMillis()-entered<UNLOCK)return true;
@@ -240,22 +264,24 @@ final class Deck extends View {
                         &&x>=(page==MENU?660:398)&&x<(page==MENU?1220:882)){
                     focus=idx;performClick();
                 }else if(page==MENU&&x<234&&y>600)back();
-            }else if(x>=1040&&y>28&&y<118)down(5);
-            else if(x>=1040&&y>564&&y<686&&secondary<0){secondary=id;performClick();}
+            }else if(x<226&&y<99){if(x<112)help();else down(5);}
+            else if(x<226&&y>=615&&secondary<0){secondary=id;performClick();}
             else if(primary<0){
                 int k=pad(x,y);
-                if(k!=-1){primary=id;down(k);}
-                else if(x>=240&&x<1040&&y>=40&&y<680){
-                    primary=id;game.touch(x-240,y-40,true);check();
+                if(k!=-1){primary=id;onBoard=false;down(k);}
+                else if(x<226){touchPad=!touchPad;invalidate();}
+                else if(x>=fieldX&&x<fieldX+800*scale&&y>=fieldY&&y<fieldY+640*scale){
+                    primary=id;onBoard=true;game.touch((x-fieldX)/scale,(y-fieldY)/scale,true);check();
                 }
             }
         }else if(a==MotionEvent.ACTION_MOVE&&page==PLAY&&(i=e.findPointerIndex(primary))>=0){
             x=(e.getX(i)-ox)/zoom;y=(e.getY(i)-oy)/zoom;
-            int k=pad(x,y);
-            if(k>=0&&k!=game.held)down(k);
-            else if(k<0){
-                game.held=-1;
-                if(x>=240&&x<1040&&y>=40&&y<680){game.touch(x-240,y-40,false);check();}
+            if(onBoard){
+                game.touch(clip((x-fieldX)/scale,0,799),clip((y-fieldY)/scale,0,639),false);check();
+            }else{
+                int k=pad(x,y);
+                if(k<0)game.held=-1;
+                else if(k!=game.held)down(k);
             }
         }
         return true;
@@ -281,6 +307,7 @@ final class Deck extends View {
             if(page==PLAY)advance();
             playfield(c);
             if(page==OVER)finishScene(c);
+            else if(page==HELP)guide(c);
             else if(page!=PLAY)overlay(c);
         }
         c.restore();
@@ -315,48 +342,55 @@ final class Deck extends View {
     }
     private void playfield(Canvas c){
         int a=game.color;
-        p.box(235,35,810,650,shade(a,.58f),6);
-        c.save();c.translate(240,40);c.clipRect(0,0,800,640);
-        game.paint(p);
+        // 固定世界坐标，按可用高度等比放大。边缘延续场景底色，碰撞和触控共用逆变换。
+        scale=Math.min(1.30f,getHeight()/zoom/640f);
+        fieldX=750-400*scale;fieldY=360-320*scale;
+        c.save();c.translate(fieldX,fieldY);c.scale(scale,scale);
+        c.clipRect(-1500,0,2300,640);
+        p.extend=true;game.paint(p);p.extend=false;
         if(game.notice>0){
             p.box(133,14,534,43,INK,19);p.word(game.note,400,35,21,Game.Y,512,0);
         }
         c.restore();
-        p.rect(35,50,6,30,a);p.label(game.title,53,65,27,W,168);
-        p.label(game.modes[game.mode],35,111,21,a,184);
-        p.box(26,160,188,190,0x122341,14);
-        p.label("得分",44,193,19,SOFT,150);p.label(""+game.score,42,240,41,Game.Y,150);
-        p.label("最佳  "+Math.max(best,game.score),44,308,20,W,153);
-        p.label("第 "+game.level+" 关",34,405,28,a,180);
-        p.label(game.status,34,470,22,W,185);
-        p.label(game.detail,34,516,20,SOFT,185);
-        p.label("游戏时间",34,606,19,SOFT,180);p.label(clock(game.t),34,649,30,W,180);
-        p.tile(1061,42,180,60,0x213654,10);p.text("Ⅱ   暂停",1151,72,22,W);
-        p.label("本局目标",1068,160,20,a,172);
-        String goal=game.goals[game.mode];
-        for(int start=0,row=0;start<goal.length();row++){
-            int end=start,width=0;
-            while(end<goal.length()){
-                int units=goal.charAt(end)<128?1:2;
-                if(width+units>16)break;
-                width+=units;end++;
+        p.box(15,18,210,684,0x0b1930,21);
+        p.ring(66,62,28,2,a,0x193250);p.text("?",66,62,33,W);
+        p.box(114,34,91,56,0x213654,14);p.text("Ⅱ",160,62,26,W);
+        p.label(game.title,35,135,28,W,173);
+        p.label(game.modes[game.mode],35,179,21,a,173);
+        p.rect(35,208,169,2,0x2c4562);
+        p.label("得分",35,242,18,SOFT,170);
+        p.label(""+game.score,33,287,39,Game.Y,173);
+        p.label("最佳  "+Math.max(best,game.score),35,338,20,W,170);
+        p.label("第 "+game.level+" 关",35,388,23,a,170);
+        if(touchPad){
+            for(int i=0;i<4;i++){
+                boolean active=game.held==i;
+                p.tile(X[i]-28,H[i]-28,56,54,active?a:0x223852,10);
+                p.text(ARROWS[i],X[i],H[i]-2,29,active?INK:W);
             }
-            if(end<goal.length()&&Character.isDigit(goal.charAt(end))){
-                int next=end;
-                while(next>start&&Character.isDigit(goal.charAt(next-1)))next--;
-                if(next>start)end=next;
-            }
-            p.label(goal.substring(start,end),1068,200+row*32,21,W,172);
-            start=end;
+        }else{
+            p.label(game.status,35,444,23,W,173);
+            p.label(game.detail,35,486,21,SOFT,173);
+            p.label(clock(game.t),35,557,29,W,170);
+            p.label("点此展开方向键",35,592,16,SOFT,170);
         }
-        p.word(game.keys,1150,316,19,SOFT,186,0);
-        for(int i=0;i<4;i++){
-            boolean active=game.held==i;
-            p.tile(X[i]-28,H[i]-28,56,54,active?a:0x223852,10);
-            p.text(ARROWS[i],X[i],H[i]-2,29,active?INK:W);
-        }
-        p.tile(1060,583,180,79,a,16);
-        p.text("OK",1150,604,18,INK);p.word(game.confirm,1150,637,24,INK,160,0);
+        p.box(29,622,182,62,0x223a58,14);
+        p.word("OK  "+game.confirm,120,653,21,a,168,0);
+    }
+    private void guide(Canvas c){
+        c.drawColor(0xbf030719);
+        int a=game.color;
+        p.box(218,76,844,568,shade(a,.65f),26);
+        p.box(221,79,838,562,INK,23);
+        p.label(game.title+"  /  "+game.modes[game.mode],279,144,34,a,726);
+        p.label(game.goals[game.mode],279,211,27,W,726);
+        p.rect(279,253,722,2,0x274765);
+        p.label(game.keys+"      OK  "+game.confirm,279,300,24,Game.Y,722);
+        String[] hints=game.guide().split("\n");
+        for(int i=0;i<hints.length&&i<3;i++)p.label(hints[i],279,355+44*i,23,W,722);
+        p.label("手机点左侧分数切换方向盘，点下方 OK 执行动作",279,495,21,SOFT,722);
+        p.box(278,546,724,62,a,14);
+        p.text("OK  /  返回键  /  轻触关闭",640,577,23,INK);
     }
     private void finishScene(Canvas c){
         long elapsed=SystemClock.uptimeMillis()-entered;

@@ -194,6 +194,10 @@ final class TetrisView extends View {
 
     private boolean handleKey(int keyCode, int repeatCount) {
         switch (keyCode) {
+            case KeyEvent.KEYCODE_MENU:
+            case KeyEvent.KEYCODE_HELP:
+                if (repeatCount == 0) showHelp();
+                return true;
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_NUMPAD_ENTER:
@@ -385,7 +389,7 @@ final class TetrisView extends View {
         }
         drawBackground(canvas);
         drawPanel(canvas, leftPanel);
-        drawPanel(canvas, rightPanel);
+
         drawCenterHeader(canvas);
         drawLeaderboard(canvas);
         drawBoard(canvas);
@@ -398,11 +402,11 @@ final class TetrisView extends View {
             return;
         }
         uiScale = Math.max(0.72f, Math.min(1.45f, height / 900f));
-        float margin = Math.max(14f, height * 0.026f);
+        float margin = Math.max(5f, height * 0.012f);
         float gap = Math.max(14f, width * 0.016f);
         float headerHeight = Math.max(54f * uiScale, height * 0.074f);
         float availableBoardHeight = height - margin * 2f - headerHeight;
-        cellSize = Math.min(availableBoardHeight / GameEngine.ROWS, width * 0.30f / GameEngine.COLUMNS);
+        cellSize = Math.min(availableBoardHeight / GameEngine.ROWS, width * 0.36f / GameEngine.COLUMNS);
         cellSize = Math.max(12f, cellSize);
         float boardWidth = cellSize * GameEngine.COLUMNS;
         float boardHeight = cellSize * GameEngine.ROWS;
@@ -479,9 +483,11 @@ final class TetrisView extends View {
         float titleY = leftPanel.top + 38f * uiScale;
 
         setTextStyle(25f * uiScale, Color.rgb(91, 220, 255), Paint.Align.LEFT, true);
-        canvas.drawText("TOP 20", left, titleY, textPaint);
+        canvas.drawText(touchMode ? "TOP 10" : "TOP 20", left, titleY, textPaint);
+        setTextStyle(31f * uiScale, Color.WHITE, Paint.Align.RIGHT, true);
+        canvas.drawText("?", right, titleY, textPaint);
         setTextStyle(13f * uiScale, Color.rgb(119, 139, 166), Paint.Align.RIGHT, false);
-        canvas.drawText("本机最高积分", right, titleY - 2f * uiScale, textPaint);
+        canvas.drawText("本机最高积分", right - 48f * uiScale, titleY - 2f * uiScale, textPaint);
 
         float lineY = leftPanel.top + 58f * uiScale;
         paint.setColor(Color.rgb(35, 53, 79));
@@ -490,8 +496,10 @@ final class TetrisView extends View {
 
         float listTop = leftPanel.top + 69f * uiScale;
         float listBottom = leftPanel.bottom - 15f * uiScale;
-        float rowHeight = (listBottom - listTop) / 20f;
-        for (int index = 0; index < 20; index++) {
+        if (touchMode) listBottom = leftPanel.centerY();
+        int rows = touchMode ? 10 : 20;
+        float rowHeight = (listBottom - listTop) / rows;
+        for (int index = 0; index < rows; index++) {
             float rowTop = listTop + index * rowHeight;
             float baseline = rowTop + rowHeight * 0.68f;
             boolean hasScore = index < leaderboard.size();
@@ -767,13 +775,8 @@ final class TetrisView extends View {
             drawPreviewCard(canvas, scratchRect, index == 0 ? "NEXT" : "AFTER", next[index], index == 0);
         }
 
-        float controlsTop = cardTop + 2f * (previewHeight + cardGap) + 10f * uiScale;
-        if (touchMode) {
-            drawTouchControls(canvas, left, right, controlsTop);
-        } else {
-            drawControls(canvas, left, right, controlsTop);
-        }
-        if (!touchMode || engine.isRunning()) drawStatusCard(canvas, left, right);
+        if (touchMode) drawTouchControls(canvas, leftPanel.left + padding, leftPanel.right - padding, leftPanel.centerY() + 12f * uiScale);
+        drawStatusCard(canvas, left, right);
     }
 
     private void drawTouchControls(Canvas canvas, float left, float right, float top) {
@@ -826,6 +829,10 @@ final class TetrisView extends View {
                 cancelTouch();
                 touchMode = true;
                 lastDownTapAt = 0;
+                if (event.getX() <= leftPanel.right && event.getY() <= leftPanel.top + 60f * uiScale) {
+                    showHelp();
+                    return true;
+                }
                 pressed = buttonAt(event);
                 if (canRepeat(pressed)) {
                     handleKey(TOUCH_KEYS[pressed], 1);
@@ -903,52 +910,13 @@ final class TetrisView extends View {
         }
     }
 
-    private void drawControls(Canvas canvas, float left, float right, float top) {
-        setTextStyle(16f * uiScale, Color.rgb(213, 224, 240), Paint.Align.LEFT, true);
-        canvas.drawText("遥控器操作", left, top + 20f * uiScale, textPaint);
-
-        float dpadCenterX = left + Math.min(76f * uiScale, (right - left) * 0.22f);
-        float dpadCenterY = top + 96f * uiScale;
-        float keySize = 32f * uiScale;
-        drawKeyCap(canvas, dpadCenterX, dpadCenterY - keySize, "↑");
-        drawKeyCap(canvas, dpadCenterX - keySize, dpadCenterY, "←");
-        drawKeyCap(canvas, dpadCenterX, dpadCenterY, "↓");
-        drawKeyCap(canvas, dpadCenterX + keySize, dpadCenterY, "→");
-
-        float descriptionX = left + Math.min(170f * uiScale, (right - left) * 0.48f);
-        setTextStyle(13f * uiScale, Color.rgb(141, 160, 185), Paint.Align.LEFT, false);
-        canvas.drawText("↑ 旋转", descriptionX, top + 67f * uiScale, textPaint);
-        canvas.drawText("← → 移动", descriptionX, top + 92f * uiScale, textPaint);
-        canvas.drawText("↓ 软降 / 双击直落", descriptionX, top + 117f * uiScale, textPaint);
-
-        float okTop = top + 148f * uiScale;
-        scratchRect.set(left, okTop, left + 72f * uiScale, okTop + 34f * uiScale);
-        paint.setColor(Color.rgb(33, 89, 114));
-        canvas.drawRoundRect(scratchRect, 17f * uiScale, 17f * uiScale, paint);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(1.5f * uiScale);
-        paint.setColor(Color.rgb(91, 220, 255));
-        canvas.drawRoundRect(scratchRect, 17f * uiScale, 17f * uiScale, paint);
-        paint.setStyle(Paint.Style.FILL);
-        setTextStyle(14f * uiScale, Color.WHITE, Paint.Align.CENTER, true);
-        canvas.drawText("OK", scratchRect.centerX(), okTop + 23f * uiScale, textPaint);
-        setTextStyle(13f * uiScale, Color.rgb(141, 160, 185), Paint.Align.LEFT, false);
-        canvas.drawText("开始 / 暂停 / 继续", left + 88f * uiScale, okTop + 23f * uiScale, textPaint);
-    }
-
-    private void drawKeyCap(Canvas canvas, float centerX, float centerY, String symbol) {
-        float radius = 14f * uiScale;
-        paint.setColor(Color.rgb(24, 35, 52));
-        canvas.drawCircle(centerX, centerY, radius, paint);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(1f * uiScale);
-        paint.setColor(Color.rgb(67, 91, 122));
-        canvas.drawCircle(centerX, centerY, radius, paint);
-        paint.setStyle(Paint.Style.FILL);
-        setTextStyle(15f * uiScale, Color.rgb(208, 225, 245), Paint.Align.CENTER, true);
-        Paint.FontMetrics metrics = textPaint.getFontMetrics();
-        float baseline = centerY - (metrics.ascent + metrics.descent) * 0.5f;
-        canvas.drawText(symbol, centerX, baseline, textPaint);
+    private void showHelp() {
+        cancelTouch();
+        pauseAndSave();
+        new android.app.AlertDialog.Builder(getContext())
+                .setTitle("俄罗斯方块 · 原版")
+                .setMessage("填满横行即可消除。左右移动，上键旋转，按下加速，快速连按两次下键直落。\n\n按 OK 开始、暂停或继续。手机点左下方的按键控制。")
+                .setPositiveButton("知道了", null).show();
     }
 
     private void drawStatusCard(Canvas canvas, float left, float right) {

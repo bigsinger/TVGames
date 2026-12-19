@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public String guide(){return "站到箱子后面推它，每次一只，不能拉。全部箱子到位就过关。\n红叉提示可能卡死，按 OK 连续撤销。手机点附近格子。";}
     @Override public int instrument(){return WOOD;}
     private static final long serialVersionUID=1;
     public Play(){

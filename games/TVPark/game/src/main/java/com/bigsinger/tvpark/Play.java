@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public String guide(){return "选一辆车，沿车身方向逐格移动，再按 OK 松开。\n给红车让出通路，把它开到出口。空地按 OK 撤销。";}
     @Override public int instrument(){return WOOD;}
     private static final long serialVersionUID=1;
     public Play(){

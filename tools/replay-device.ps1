@@ -43,6 +43,9 @@ try {
     Edit-ReplayFile hub/build.gradle "applicationId 'com.bigsinger.tvgames'" "applicationId '$app'"
     $tag='<instrumentation android:name="com.bigsinger.tvgames.Trial" android:targetPackage="'+$app+'"/>'
     Edit-ReplayFile hub/src/main/AndroidManifest.xml '<application ' ($tag+'<application ')
+    foreach ($category in @('LAUNCHER','LEANBACK_LAUNCHER')) {
+        Edit-ReplayFile hub/src/main/AndroidManifest.xml "android.intent.category.$category" "com.bigsinger.test.$category"
+    }
     $meter='((java.util.List<Integer>)System.getProperties().get("trial.sounds")).add('
     $play='audio.play(sounds[id],gain,gain,id==6||id==7?4:id>=3?2:1,0,rate)'
     Edit-ReplayFile arcade/src/main/java/com/bigsinger/arcade/Deck.java ($play+';') ($meter+$play+'>0?id:-1);')

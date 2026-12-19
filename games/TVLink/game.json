@@ -2,8 +2,8 @@
   "order": 210,
   "namespace": "com.bigsinger.tvlink",
   "activity": "com.bigsinger.tvlink.MainActivity",
-  "title": "水果连连看",
-  "subtitle": "绕过果篮，找出两折以内的连线",
+  "title": "连连看",
+  "subtitle": "水果、海洋和星象，转两折配对",
   "minSdk": 19,
   "prefix": "tvlink",
   "arcade": true

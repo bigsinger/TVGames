@@ -77,6 +77,28 @@ public final class ArcadeSounds {
         a.write(name);
     }
     public static void main(String[] args)throws Exception{
+        // 引擎点火、升档、贴身超车与短刹车。
+        for(int gear=0;gear<2;gear++){
+            ArcadeSounds engine=new ArcadeSounds(.74);
+            for(int k=0;k<12;k++){
+                double x=k/12.,at=.75*x-.23*x*x,hz=70+gear*32+57*x;
+                engine.note(at,hz,-.18,.042,(1-x*x)*.4,0,STRING).noise(at,.022,.32,.13);
+            }
+            engine.write(gear==0?"engine":"rev");
+        }
+        ArcadeSounds pass=new ArcadeSounds(.56);
+        pass.noise(0,.23,.41,.075).note(.045,206,.24,.096,.3,-.38,AIR)
+                .note(.12,134,.28,.094,.36,.39,AIR);
+        ArcadeSounds brake=new ArcadeSounds(.43);
+        brake.noise(0,.123,.35,.15).note(.016,290,.42,.045,.12,.07,AIR)
+                .note(.065,116,.73,.064,.25,-.04,WOOD);
+        for(ArcadeSounds clip:new ArcadeSounds[]{pass,brake}){
+            for(int i=0;i<clip.n;i++){
+                double envelope=min(1,i/(double)(clip==pass?2700:1100));
+                for(int c=0;c<2;c++)clip.sample[c][i]*=envelope;
+            }
+        }
+        pass.write("pass");brake.write("brake");
         tap("click",AIR,626,.14,.032,.045);tap("tap",WOOD,430,.09,.025,.24);
         tap("wood",WOOD,197,.47,.051,.46);tap("stone",WOOD,644,.17,.044,.53);
         tap("flick",GLASS,502,-.48,.051,.12);tap("glass",GLASS,781,.042,.062,.11);

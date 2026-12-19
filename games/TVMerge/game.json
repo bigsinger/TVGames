@@ -2,8 +2,8 @@
   "order": 160,
   "namespace": "com.bigsinger.tvmerge",
   "activity": "com.bigsinger.tvmerge.MainActivity",
-  "title": "数字合并",
-  "subtitle": "合成高阶数字，点亮星座",
+  "title": "2048",
+  "subtitle": "滑动数字，挑战 512 到 2048",
   "minSdk": 19,
   "prefix": "tvmerge",
   "arcade": true

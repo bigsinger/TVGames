@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public String guide(){return "每按一次 OK 旋转一段管道。让水流从水源传到所有终点。\n先接通没有分支的弯管，再调整岔口。";}
     @Override public int instrument(){return WATER;}
     private static final long serialVersionUID=1;
     public Play(){

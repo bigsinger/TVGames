@@ -8,6 +8,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public String guide(){return "数字是周围八格中地雷的数量。确定有雷就插旗。\n快速按两次 OK 翻开安全格。手机可直接点方格。";}
     @Override public int instrument(){return STEEL;}
     private static final long serialVersionUID=1;
     public Play(){

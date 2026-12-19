@@ -12,15 +12,15 @@ import android.view.View;
 
 /** 输入、存档和固定步长时钟都在 UI 线程，暂停时没有后台游戏循环。 */
 final class TankView extends View {
-    static final int MENU=0, PLAY=1, PAUSE=2, END=3, CONFIRM=4;
+    static final int MENU=0, PLAY=1, PAUSE=2, END=3, CONFIRM=4, HELP=5;
     enum PauseAction {
         RESUME("继续作战"), FIRE("自动开火"), SPEED("速度上限"), AUDIO("游戏音效"),
-        MODES("切换模式"), RESTART("重新开始"), EXIT("保存并退出");
+        MODES("切换模式"), RESTART("重新开始"), EXIT("保存并退出"), GUIDE("？  玩法帮助");
         final String label;
         PauseAction(String label) { this.label=label; }
     }
     static final PauseAction[] PAUSE_OPTIONS=PauseAction.values();
-    static final int ROW_HEIGHT=61;
+    static final int ROW_HEIGHT=54;
     int popupStart() { return page==PAUSE?158:367; }
     int popupCount() { return page==PAUSE?PAUSE_OPTIONS.length:2; }
     private static final int DOUBLE_MS=450;
@@ -31,7 +31,7 @@ final class TankView extends View {
     private final SoundPool sounds;
     private final int[] clips=new int[7];
     final Profile profile;
-    int page, row;
+    int page, row, helpReturn;
     boolean touch, saved=true;
     private int direction=-1, held=-1, tap=-1, tapSteps, stickId=-1, fireId=-1;
     private boolean trigger, shot;
@@ -78,7 +78,7 @@ final class TankView extends View {
     private void save() { saved=store.write(profile); }
 
     void suspend() {
-        if (page==PLAY || page==CONFIRM) change(PAUSE);
+        if (page==PLAY || page==CONFIRM || page==HELP) change(PAUSE);
         lastBack=-1000;
         save();
     }
@@ -89,7 +89,14 @@ final class TankView extends View {
 
     boolean backHint() { return SystemClock.uptimeMillis()-lastBack<DOUBLE_MS; }
 
+    private void help() {
+        lastBack=-1000;
+        if(page==HELP){change(helpReturn);return;}
+        if(page!=PLAY&&page!=PAUSE)return;
+        helpReturn=page;change(HELP);save();
+    }
     void back() {
+        if(page==HELP){help();return;}
         if (page==CONFIRM) { change(PAUSE); return; }
         if (backHint()) { exit(); return; }
         lastBack=SystemClock.uptimeMillis();
@@ -133,10 +140,12 @@ final class TankView extends View {
                     case RESUME: change(PLAY); break;
                     case MODES: menu(); break;
                     case RESTART: change(CONFIRM); break;
+                    case GUIDE: help();break;
                     case EXIT: exit(); break;
                     default: adjust(PAUSE_OPTIONS[row],1);
                 }
                 break;
+            case HELP: help();break;
             case CONFIRM:
                 if (row==0) change(PAUSE); else start(true);
                 break;
@@ -167,6 +176,8 @@ final class TankView extends View {
         boolean first=down && event.getRepeatCount()==0;
         int d=-1;
         switch (event.getKeyCode()) {
+            case KeyEvent.KEYCODE_HELP: case KeyEvent.KEYCODE_MENU:
+                if(first)help();return true;
             case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE: case KeyEvent.KEYCODE_BUTTON_B:
                 if (first) back();
                 return true;
@@ -180,6 +191,7 @@ final class TankView extends View {
             default: return false;
         }
         if (first && touch) { touch=false; clearInput(); invalidate(); }
+        if(page==HELP&&d>=0)return true;
         if (page!=PLAY) {
             if (first) { if (d<0) select(); else navigate(d); }
         } else if (d<0) {
@@ -192,7 +204,7 @@ final class TankView extends View {
     }
 
     private int stick(float x,float y) {
-        float dx=x-101,dy=y-528;
+        float dx=x-105,dy=y-518;
         if (dx*dx+dy*dy<13*13) return -1;
         return Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0);
     }
@@ -221,11 +233,14 @@ final class TankView extends View {
                     else if (x>625) performClick();
                 }
             } else if (page==PLAY) {
-                if (x<210 && y>385) {
+                if(x<210&&y<100){if(x<105)help();else{change(PAUSE);save();}}
+                else if (x<210 && y>398 && y<620) {
                     stickId=id; held=tap=stick(x,y); tapSteps=5;
-                } else if (x>1070 && y>388) {
+                } else if ((x>235||y>=620)&&fireId<0) {
                     fireId=id; trigger=shot=true;
-                } else if (x>1080 && y<140) { change(PAUSE); save(); }
+                }
+            } else if (page==HELP) {
+                help();
             } else if (x>=425 && x<=855) {
                 int start=popupStart();
                 if (y>=start && y<start+popupCount()*ROW_HEIGHT) {

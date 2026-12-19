@@ -27,4 +27,19 @@ public class PlayTest {
         g.key(Game.A);assertEquals(2,g.cells[3]);assertEquals(0,g.score);
         g.cells[2]=4;g.cells[3]=0;g.slide(Game.L);assertEquals(4,g.cells[1]);
     }
+    @Test public void swipesAndBuffer(){
+        for(int m=0;m<3;m++){
+            Play p=new Play();p.start(m,2);assertEquals(512<<m,p.goal);
+            Arrays.fill(p.cells,0);p.cells[0]=4;
+            p.touch(200,150,true);p.touch(400,155,false);p.touch(640,157,false);p.releaseTouch();
+            assertEquals(1,p.steps);assertEquals(4,p.cells[3]);
+            p.key(Game.D);for(int i=0;i<8;i++)p.tick();assertEquals(2,p.steps);
+        }
+    }
+    @Test public void oldThreeByThreeKeepsUndo(){
+        Play p=new Play();p.start(1,90);p.n=3;p.goal=256;
+        p.cells=new int[]{2,0,0,0,4,0,0,0,16};p.previous=p.cells.clone();p.steps=1;
+        p.restored();assertEquals(4,p.n);assertEquals(1024,p.goal);
+        assertEquals(16,p.cells[10]);p.key(Game.A);assertEquals(4,p.cells[5]);
+    }
 }

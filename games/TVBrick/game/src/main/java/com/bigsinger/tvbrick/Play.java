@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public String guide(){return "左右接球，击中球板边缘可以打出斜线。\n开球前用上下调整角度，按 OK 发球。手机横拖移动球板。";}
     @Override public int instrument(){return GLASS;}
     private static final long serialVersionUID=1;
     public Play(){

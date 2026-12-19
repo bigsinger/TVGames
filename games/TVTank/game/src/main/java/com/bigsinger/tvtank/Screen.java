@@ -22,7 +22,6 @@ final class Screen {
     private static final String[] SPEED={"休闲","标准","挑战"};
     private static final String[] STRATEGY={"追踪","预判","闪避","瞄准","破墙"};
     private static final String[] BOT={"猎手","截击","哨兵"};
-    private static final String[] HINTS={"方向键","OK","返回键"};
     private static final String[] SCORES={"经典","夺旗","对决","突袭","围城","协同"};
     private static final Typeface NORMAL=Typeface.create("sans-serif",Typeface.NORMAL);
     private static final Typeface BOLD=Typeface.create("sans-serif",Typeface.BOLD);
@@ -96,14 +95,16 @@ final class Screen {
         else {
             c.drawColor(0xdd071225);
             Game g=v.profile.game();
-            battle(g);
+            c.save();
+            c.translate(735,360);c.scale(1.045f,1.045f);c.translate(-640,-360);
+            battle(g);c.restore();
             left(v,direction);
-            right(v,trigger);
-            if (v.page!=PLAY) popup(v);
+            if(v.page==HELP)guide(g);
+            else if (v.page!=PLAY) popup(v);
             else if (g.state==CLEARED) {
-                panel(450,293,380,122,NAVY,GOLD);
-                mid("关卡胜利",640,333,36,GOLD);
-                mid("奖励  +500",640,379,24,TEXT);
+                panel(545,293,380,122,NAVY,GOLD);
+                mid("关卡胜利",735,333,36,GOLD);
+                mid("奖励  +500",735,379,24,TEXT);
             }
         }
         c=null;
@@ -328,57 +329,17 @@ final class Screen {
     private void left(TankView v,int direction) {
         Profile p=v.profile;
         Game g=p.game();
-        panel(17,19,151,278,NAVY,0x425875);
-        icon(29,31,36,30);
-        bold("本局得分",66,51,20,TEXT);
-        number(Integer.toString(g.score),93,101,34,GOLD,134);
-        box(31,136,122,2,0x30445e);
-        mid("累计积分",93,169,20,MUTED);
-        number(Long.toString(p.total),93,204,25,TEXT,135);
-        cut(30,242,126,38,5,0x213953);
-        mid("限速  "+SPEED[g.speed],93,261,18,CYAN);
-        if (v.touch) {
-            icon(g.mode==TEAM?8:24+g.mode,28,336,35);
-            bold(MODE[g.mode],72,353,22,TEXT);
-            for (int d=0;d<4;d++) {
-                int x=101+DX[d]*59, y=528+DY[d]*62;
-                cut(x-30,y-30,60,65,6,INK);
-                cut(x-30,y-30,60,60,6,d==direction?GOLD:0x3c5573);
-                arrow(x,y,d,d==direction?INK:TEXT,5);
-            }
-            mid("移动",101,528,18,MUTED);
-        } else {
-            panel(17,318,151,379,NAVY,0x425875);
-            mid("得分排行",93,353,23,TEXT);
-            box(33,379,118,2,0x384e67);
-            for(int i=0;i<5;i++) {
-                int y=411+i*58;
-                Profile.Record r=p.top[i];
-                boolean current=r!=null && r.id==g.id;
-                if(current) cut(23,y-19,139,54,4,0x27415a);
-                mid(Integer.toString(i+1),39,y,20,i==0?GOLD:MUTED);
-                label(r==null?"—":Integer.toString(r.score),153,y,22,current?GOLD:TEXT,DIGITS,Paint.Align.RIGHT,95);
-                if (r!=null) label(SCORES[r.mode],152,y+21,16,MUTED,NORMAL,Paint.Align.RIGHT,96);
-            }
-        }
-    }
-
-    private void right(TankView v,boolean trigger) {
-        Game g=v.profile.game();
-        boolean automatic=v.profile.automatic();
-        panel(1110,19,152,362,NAVY,0x425875);
-        if (v.touch) {
-            cut(1122,32,128,52,5,0x324962);
-            mid("Ⅱ  暂停",1186,58,22,TEXT);
-        } else {
-            icon(g.mode==TEAM?8:24+g.mode,1119,39,33);
-            bold(MODE[g.mode],1158,56,21,TEXT);
-        }
-        if (g.mode==RUSH) {
-            int s=(g.remaining+59)/60;
-            number(s/60+":"+(s%60<10?"0":"")+s%60,1186,119,32,s<=10?RED:GOLD,137);
-        } else mid("第 "+g.level+" 关",1186,119,26,GOLD);
-        box(1125,150,121,2,0x384e67);
+        panel(13,15,196,690,NAVY,0x425875);
+        cut(27,28,70,54,9,0x294766);mid("?",62,55,30,CYAN);
+        cut(107,28,88,54,9,0x294766);mid("Ⅱ",151,55,24,TEXT);
+        mid(MODE[g.mode],111,119,24,TEXT);
+        if(g.mode==RUSH){
+            int secs=(g.remaining+59)/60;
+            number(secs/60+":"+(secs%60<10?"0":"")+secs%60,111,156,25,secs<=10?RED:GOLD,160);
+        }else mid("第 "+g.level+" 关   "+SPEED[g.speed],111,156,21,CYAN);
+        box(29,182,164,2,0x344969);
+        number(Integer.toString(g.score),111,215,32,GOLD,174);
+        label("累计 "+p.total,111,255,19,MUTED,NORMAL,Paint.Align.CENTER,174);
         String note, detail;
         switch(g.mode) {
             case GUARD: note="剩余敌军"; detail=(g.quota-g.kills)+" / "+g.quota; break;
@@ -395,23 +356,39 @@ final class Screen {
                 for (Tank f:g.foes) if (f.kind==TITAN) hp+=f.hp;
                 note="双车总装甲"; detail=hp+" / "+(2*g.bossHp);
         }
-        mid(note,1186,182,20,MUTED);number(detail,1186,220,27,TEXT,138);
-        box(1125,247,121,2,0x384e67);
-        icon(23,1125,263,37);bold("× "+g.lives,1183,283,24,TEXT);
-        icon(29,1129,319,30);bold("Lv."+g.power,1183,333,22,GOLD);
-        if (v.touch) {
-            cut(1101,464,159,150,20,0x713623);
-            cut(1101,454,159,150,18,trigger?0xf39734:GOLD);
-            icon(8,1153,471,54);mid(automatic?"自动开火":"开火",1180,558,26,INK);
-        } else {
-            panel(1110,402,152,295,NAVY,0x425875);
-            for(int i=0;i<3;i++) {
-                int y=442+90*i;
-                cut(1135,y-18,102,37,5,0x2a405c);
-                mid(i==1 && automatic?"自动":HINTS[i],1186,y,20,i==1?GOLD:TEXT);
-                mid(i==0?"移动":i==1?(automatic?"持续开火":"手动开火"):"暂停设置",1186,y+41,19,MUTED);
+        mid(note,111,301,20,MUTED);number(detail,111,337,25,TEXT,162);
+        icon(23,28,362,29);bold("×"+g.lives,62,378,19,TEXT);
+        icon(29,111,365,24);bold("Lv."+g.power,140,378,19,GOLD);
+        if(v.touch){
+            for(int d=0;d<4;d++){
+                int x=105+DX[d]*59,y=518+DY[d]*62;
+                cut(x-29,y-29,58,58,6,d==direction?GOLD:0x3c5573);
+                arrow(x,y,d,d==direction?INK:TEXT,5);
+            }
+            mid("移动",105,518,18,MUTED);
+            cut(24,626,174,60,8,GOLD);
+            mid(p.automatic()?"自动  ·  补射":"开火",111,655,22,INK);
+        }else{
+            mid("得分排行",111,432,22,CYAN);
+            for(int i=0;i<5;i++){
+                int y=477+i*43; Profile.Record r=p.top[i];
+                if(r!=null&&r.id==g.id)cut(24,y-17,173,35,4,0x27415a);
+                mid(""+(i+1),38,y,18,i==0?GOLD:MUTED);
+                if(r!=null)mid(SCORES[r.mode],78,y,16,MUTED);
+                label(r==null?"—":""+r.score,189,y,20,TEXT,DIGITS,Paint.Align.RIGHT,86);
             }
         }
+    }
+    private void guide(Game g){
+        c.drawColor(0xb5050b17);
+        panel(235,129,810,462,NAVY,CYAN);
+        mid(MODE[g.mode]+"   /   玩法帮助",640,197,33,GOLD);
+        mid(DESC[g.mode],640,267,27,TEXT);
+        mid("方向键移动，默认自动开火，按 OK 补射或长按连发",640,331,23,TEXT);
+        mid("手机左下控制方向，按开火键或按住战场也能射击",640,383,23,TEXT);
+        mid("按返回键暂停，可切换自动开火、速度和音效",640,435,23,MUTED);
+        cut(383,487,514,60,6,GOLD);
+        mid("OK  /  返回键  /  轻触关闭",640,517,22,INK);
     }
     private void popup(TankView v) {
         Game g=v.profile.game();
@@ -427,7 +404,7 @@ final class Screen {
         for(int i=0;i<v.popupCount();i++) {
             int y=v.popupStart()+i*ROW_HEIGHT;
             boolean focus=i==v.row;
-            cut(425,y,430,52,5,focus?GOLD:0x223751);
+            cut(425,y,430,48,5,focus?GOLD:0x223751);
             String s;
             if (pause) {
                 PauseAction option=PAUSE_OPTIONS[i];

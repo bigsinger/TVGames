@@ -9,6 +9,7 @@ final class Surface extends P {
     private final Path path=new Path();
     private Shader gradient;
     private int top,bottom;
+    boolean extend;
     Surface(){b.setTypeface(Typeface.DEFAULT_BOLD);b.setStrokeCap(Paint.Cap.ROUND);}
     private void ink(int rgb){b.setColor(rgb|0xff000000);}
     public void box(float x,float y,float w,float h,int color,float r){
@@ -40,7 +41,7 @@ final class Surface extends P {
             top=a;bottom=z;
             gradient=new LinearGradient(0,0,0,640,a|0xff000000,z|0xff000000,Shader.TileMode.CLAMP);
         }
-        b.setShader(gradient);c.drawRect(0,0,800,640,b);b.setShader(null);
+        b.setShader(gradient);c.drawRect(extend?-1500:0,0,extend?2300:800,640,b);b.setShader(null);
     }
     public void push(float x,float y,float scale,float degrees){
         c.save();c.translate(x,y);c.scale(scale,scale);c.rotate(degrees);

@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public String guide(){return "在泥土中开路，石块只能横推。别让头顶的石头砸下来。\n集齐蓝晶后回升降机。走错可以撤销。";}
     @Override public int instrument(){return STEEL;}
     private static final long serialVersionUID=1;
     public Play(){

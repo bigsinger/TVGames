@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public String guide(){return "左右移动，上旋转，下加速，快速双击下直落。\n填满一整行即可消除。给长条保留一条竖井。";}
     @Override public int instrument(){return GLASS;}
     private static final long serialVersionUID=1;
     public Play(){
@@ -96,7 +97,7 @@ public final class Play extends Game {
     public void hold(int k){if(k==D)drop(true);else if(k!=U)key(k);}
     public void touch(float a,float b,boolean first){
         if(!first)return;
-        if(a>584&&b>=435&&b<580)hard();
+        if(a>12&&a<220&&b>=435&&b<580)hard();
         else if(a>210&&a<590)key(U);
     }
     void hard(){int dest=ghost();score+=2*(dest-y);y=dest;lock();}
@@ -186,7 +187,7 @@ public final class Play extends Game {
         }else{
             preview(p,queue[0],622,143,32);p.rect(610,258,145,2,0x314168);preview(p,queue[1],632,298,26);
         }
-        p.tile(593,466,180,70,V,11);p.text("↓↓   直落",683,499,24,INK);
+        p.tile(26,466,180,70,V,11);p.text("↓↓   直落",116,499,24,INK);
     }
     public void cover(P p){
         city(p);

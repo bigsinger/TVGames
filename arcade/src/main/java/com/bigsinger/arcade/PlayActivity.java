@@ -30,6 +30,7 @@ public abstract class PlayActivity extends Activity {
             case 20:k=3;break;
             case 23:case 66:case 96:case 160:case 62:k=4;break;
             case 4:case 97:case 111:k=5;break;
+            case KeyEvent.KEYCODE_MENU:case KeyEvent.KEYCODE_HELP:k=6;break;
             default:return super.dispatchKeyEvent(event);
         }
         if(event.getAction()==KeyEvent.ACTION_UP)deck.up(k);

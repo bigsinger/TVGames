@@ -6,7 +6,8 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
-    @Override public int instrument(){return PLUCK;}
+    @Override public String guide(){return "上下移动左边的球拍，按 OK 发球。\n用拍面上下两端改变回球角度，调动对手后打向另一边。";}
+    @Override public int instrument(){return WOOD;}
     private static final long serialVersionUID=1;
     public Play(){
         super("极光乒乓","灯光球馆",M,
@@ -16,12 +17,20 @@ public final class Play extends Game {
 
     float left=320,right=320,x=78,y=320,vx,vy,slope=.28f,target=320;
     float[] tx=new float[11],ty=new float[11];int a,b,hits,serve,flash;boolean moving;
+    int incoming,missAt;
+    boolean late;
+    void readShot(){
+        if(mode==2){late=false;return;}
+        if(missAt==0)missAt=mode==0?2:4;
+        late=++incoming>=missAt;
+        if(late){incoming=0;missAt=(mode==0?2:4)+rand(3);}
+    }
     public void init(){keys="上下移拍";confirm="发球";}
     public void key(int k){
         if(k==L||k==R)slope=DX[k]*.54f;
         if(k==U||k==D)left=clip(left+DY[k]*28,106,560);
         if(k==A&&!moving){
-            x=78;y=left;vx=mode==1?6.8f:5.4f;vy=vx*slope;moving=true;fx(1);
+            x=78;y=left;vx=mode==1?6.8f:5.4f;vy=vx*slope;moving=true;fx(2);readShot();Arrays.fill(tx,0);
         }
     }
     public void touch(float u,float v,boolean first){
@@ -32,7 +41,7 @@ public final class Play extends Game {
         float speed=min(10.2f,5.5f+hits*.28f+(mode==1?1.2f:0));
         vy=speed*clip(.8f*h+(dir>0&&(held==U||held==D)?DY[held]*.15f:0),-.84f,.84f);
         vx=dir*max(4f,(float)sqrt(speed*speed-vy*vy));x=dir>0?76:724;
-        score+=10;flash=10;fx(dir>0?5:1);
+        score+=10;flash=10;fx(dir>0?5:2);if(dir>0)readShot();
         if(mode==2&&hits>=20){note="默契无间";end(true);}
     }
     void point(boolean mine){
@@ -45,10 +54,15 @@ public final class Play extends Game {
         status=mode==2?"回球 "+hits+" / 20":a+"   :   "+b;detail="连续 "+hits+" 拍";
         if(held==U||held==D)left=clip(left+DY[held]*8,106,560);
         if(flash>0)flash--;
+        confirm=moving?"对打中":"发球";
         if(!moving){x=78;y=left;return;}
         for(int i=10;i>0;i--){tx[i]=tx[i-1];ty[i]=ty[i-1];}tx[0]=x;ty[0]=y;
-        if(t%(mode==0?13:5)==0)target=vx<0?320:y+(mode==2?0:rand(51)-25);
-        float d=mode==0?3.3f:mode==1?4.8f:9;
+        if(t%(mode==0?15:mode==1?8:4)==0){
+            if(vx<0)target=320;
+            else if(late&&x>330)target=y+(y>330?-130:130);
+            else target=y+(mode==2?0:rand(51)-25);
+        }
+        float d=mode==0?3.1f:mode==1?4.25f:9;
         right=clip(right+clip(target-right,-d,d),106,560);
         x+=vx;y+=vy;
         if(y<60||y>606){vy=-vy;y=clip(y,60,606);fx(0);}
@@ -57,21 +71,38 @@ public final class Play extends Game {
         if(x<0||x>800)point(x>800);
     }
     void bat(P p,float x,float y,int c){
-        p.box(x-18,y-74,36,148,shade(c,.32f),18);p.tile(x-12,y-66,24,128,c,9);
+        int d=x>400?-1:1;
+        p.oval(x+5,y+9,31,64,0x0d394e);
+        p.line(x,y+28*d,x-15*d,y+77*d,20,0x683d26);
+        p.line(x,y+28*d,x-15*d,y+77*d,14,0xdeaa66);
+        p.line(x-9*d,y+55*d,x-14*d,y+73*d,7,0x6e3823);
+        p.oval(x,y,31,60,0xf6d799);p.oval(x,y-2,29,57,0x171e2f);
+        p.oval(x,y-3,26,54,c);p.oval(x-9,y-19,7,21,mix(c,W,.16f));
     }
     public void paint(P p){
-        p.grad(0x13283b,0x111330);p.ring(400,333,135,4,0x234660,0x162339);
-        for(int i=0;i<22;i++)p.rect(398,56+26*i,4,12,0x3a5766);
-        p.rect(20,41,760,5,M);p.rect(20,619,760,5,V);
-        p.text(mode==2?"连续   "+hits:a+"     "+b,400,143,74,0x395479);
-        bat(p,49,left,M);bat(p,751,right,V);
+        p.grad(0x61372b,0xab6a43);
+        for(int i=-6;i<17;i++){
+            p.rect(i*64,0,61,640,i%2==0?0xaa7253:0xbb8055);
+            for(int j=0;j<5;j++)p.line(i*64+2,(i*97+180*j)%700,i*64+60,(i*97+180*j)%700,2,0x905a3a);
+        }
+        p.box(17,49,766,589,0x292537,10);p.box(18,36,764,590,W,9);
+        p.box(25,43,750,576,mode==1?0x106153:0x10658c,5);
+        p.rect(25,331,750,4,0xd1f0e8);
+        p.rect(392,38,22,588,0x132f48);
+        for(int i=0;i<97;i++)p.rect(392,42+6*i,20,2,0x63859e);
+        p.rect(393,36,5,590,W);p.box(385,24,32,17,INK,3);p.box(385,622,32,17,INK,3);
+        p.box(308,10,184,54,INK,8);
+        p.text(mode==2?"接力  "+hits:a+"   :   "+b,400,36,30,W);
+        bat(p,49,left,0xd62c3d);bat(p,751,right,0x292735);
         if(moving){
-            for(int i=10;i>=0;i--)if(tx[i]!=0)p.dot(tx[i],ty[i],12-i,mix(M,INK,i*.084f));
+            float lift=abs(sinf((x-75)*.009666f));
+            p.oval(x+8,y+7+lift*12,13,7,0x0c4056);
+            for(int i=5;i>0;i--)if(tx[i]!=0)p.dot(tx[i],ty[i],7-i,0x83bec8);
         }else{
             for(int i=1;i<9;i++)p.dot(x+i*18,y+i*18*slope,4,Y);
             p.box(262,429,276,52,INK,16);p.text("左右调角  ·  OK 发球",400,455,22,W);
         }
-        p.bead(x,y,14,Y);if(flash>0)p.star(x,y,flash*2,W);
+        p.bead(x,y,14,0xffedbe);if(flash>0)p.star(x,y,flash*2,W);
     }
     public void cover(P p){
         p.grad(0x172940,0x1d1b53);

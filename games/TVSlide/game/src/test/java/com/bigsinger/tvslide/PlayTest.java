@@ -25,8 +25,16 @@ public class PlayTest {
             Play g=new Play();g.start(m,seed);
             for(int j=1;j<=3;j++){
                 for(int k:g.proof){g.key(k);if(g.level!=j||g.result!=0)break;}
+                for(int i=0;i<66;i++)g.tick();
             }
             assertEquals(1,g.result);
         }
+    }
+    @Test public void firstPuzzleHasAnObviousThreeTapSolution(){
+        Play p=new Play();p.start(0,2);
+        for(int z:new int[]{4,7,8})p.touch(27+(z%3+.5f)*536/3,52+(z/3+.5f)*536/3,true);
+        assertEquals(3,p.steps);assertTrue(p.solved>0);
+        for(int i=0;i<70;i++)p.tick();
+        assertEquals(2,p.level);
     }
 }

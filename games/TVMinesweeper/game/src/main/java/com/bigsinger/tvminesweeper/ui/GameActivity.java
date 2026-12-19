@@ -275,6 +275,12 @@ public final class GameActivity extends Activity implements BoardView.Callback, 
         menu();
     }
 
+    @Override public void onHelpTap() {
+        if (engine == null || modal != null || !resumed) return;
+        clicks.cancel();
+        showHelp();
+    }
+
     /** 用户明确恢复后才继续计时，后台返回不会直接触发翻格。 */
     @Override public void onResumeTap() {
         clicks.cancel();

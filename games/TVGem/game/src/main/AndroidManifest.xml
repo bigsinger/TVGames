@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <activity android:name="com.bigsinger.tvgem.MainActivity" android:exported="false"
-            android:label="宝石三消" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:label="消消乐" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
             android:screenOrientation="sensorLandscape"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize" />
     </application>

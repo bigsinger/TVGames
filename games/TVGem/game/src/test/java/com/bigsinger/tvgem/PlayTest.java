@@ -30,4 +30,16 @@ public class PlayTest {
             }
         }
     }
+    @Test public void invalidSwapComesBack(){
+        Play p=new Play();p.start(0,555);
+        int[] before=p.b.clone();
+        for(int i=0;i<64;i++)for(int k=2;k<4;k++){
+            int z=p.next(i,k);if(z==i||p.b[z]==p.b[i])continue;
+            p.swap(i,z);boolean good=p.matches(false);p.swap(i,z);if(good)continue;
+            p.cur=i;p.key(Game.A);p.key(k);assertTrue(p.travel>0);
+            for(int q=0;q<10;q++)p.tick();
+            assertEquals(0,p.travel);assertEquals(25,p.moves);assertArrayEquals(before,p.b);return;
+        }
+        fail();
+    }
 }

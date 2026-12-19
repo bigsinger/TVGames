@@ -28,7 +28,16 @@ public class PlayTest {
                 if(!g.flying||g.y>g.center(j)+35&&g.vy>0)g.key(Game.A);
                 g.tick();assertTrue(g.speed<=3.75f);
             }
-            assertTrue(g.pass>=12);
+            assertTrue("mode="+m+" pass="+g.pass+" stars="+g.collected,g.collected>=(m==0?6:10));
         }
+    }
+    @Test public void noPromotionWithoutStars(){
+        Play p=new Play();p.start(0,41);p.flying=true;
+        for(int k=0;k<7;k++){
+            p.xx[0]=118;p.y=p.center(0)+60;p.vy=0;p.tick();
+        }
+        assertEquals(7,p.pass);assertEquals(0,p.stars);assertEquals(1,p.level);
+        p.xx[1]=302;assertTrue(p.stream()>1);
+        p.xx[1]=601;p.xx[2]=302;assertTrue(p.stream()<-1);
     }
 }

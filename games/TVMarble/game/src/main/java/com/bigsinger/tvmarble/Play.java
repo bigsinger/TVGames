@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public String guide(){return "左右挑选目标珠，长按跳到同色。上键切换插入侧，下键换备用珠。\n按 OK 射出。连成三颗同色珠可消除，小心别让珠链冲入终点。";}
     @Override public int instrument(){return GLASS;}
     private static final long serialVersionUID=1;
     public Play(){

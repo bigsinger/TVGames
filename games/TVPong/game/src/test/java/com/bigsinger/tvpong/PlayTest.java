@@ -25,4 +25,14 @@ public class PlayTest {
         assertTrue(g.vy>0);g.y=260;g.strike(320,-1);assertTrue(g.vy<0&&g.vx<0);
         for(int i=0;i<5;i++)g.point(true);assertEquals(1,g.result);
     }
+    @Test public void rivalCanMisreadRepeatedCenterShots(){
+        for(int m=0;m<3;m++){
+            Play p=new Play();p.start(m,11);p.slope=0;
+            for(int i=0;i<6;i++){
+                p.moving=false;p.left=320;p.key(Game.A);
+                for(int j=0;j<200&&p.moving&&p.vx>0;j++)p.tick();
+            }
+            if(m==2)assertEquals(0,p.a);else assertTrue(p.a>0);
+        }
+    }
 }

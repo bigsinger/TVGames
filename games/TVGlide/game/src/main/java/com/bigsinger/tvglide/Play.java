@@ -6,19 +6,31 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public String guide(){return "点上或 OK 向上喷气，松开下沉，按下可快速下潜。\n留意水流箭头，在逆流中调整高度。每一段都要收集足够星星。";}
     @Override public int instrument(){return WATER;}
     private static final long serialVersionUID=1;
     public Play(){
         super("乘风水母","潮汐秘境",B,
               new String[]{"珊瑚长廊","潮汐深谷","星海漂流"},
-              new String[]{"穿过十二座珊瑚门","穿越十八座浮动石门","一条命，尽量多穿门"});
+              new String[]{"每段收集三颗星，穿过两段","浮动石门，每段收集四颗星，共三段","一条命，每五颗星升级"});
     }
 
     float y=320,vy,speed,scroll;
     float[] xx={710,1030,1350},yy={320,240,345};
     boolean flying;int pass,guard,shield,jet;
+    int stars,collected,spark;
+    boolean[] got=new boolean[3];
+    public void restored(){if(got==null){got=new boolean[3];level=1;}}
+    int quota(){return 3+mode;}
+    int drift(int i){return i==0?0:i==1?1:-1;}
+    float stream(){
+        for(int i=0;i<3;i++)if(xx[i]>240&&xx[i]<386&&drift(i)!=0)
+            return drift(i)*(mode==0?1.25f:1.83f);
+        return 0;
+    }
     public void init(){keys="上键喷气";confirm="上浮";shield=mode==2?1:3;}
-    public void key(int k){if(k==A||k==U){flying=true;vy=-5.4f;jet=12;fx(9);}}
+    public void touch(float x,float y,boolean first){if(first)key(y>510?D:A);}
+    public void key(int k){if(k==D&&!flying)k=A;if(k==D&&flying){vy=3.6f;fx(0);}if(k==A||k==U){flying=true;vy=-5.4f;jet=12;fx(9);}}
     float center(int i){return yy[i]+(mode==1?34*sinf(t*.024f+i*3):0);}
     float gap(){return mode==0?118:101;}
     void crash(float cy){
@@ -27,20 +39,27 @@ public final class Play extends Game {
         if(--shield==0){note="穿过 "+pass+" 道门";end(false);}
     }
     public void step(){
-        status="穿门 "+pass;detail="护盾 × "+shield;
+        status="星星 "+stars+" / "+quota();detail="护盾 × "+shield;
+        if(spark>0)spark--;
         if(!flying)return;
         if(guard>0)guard--;if(jet>0)jet--;
         speed=min(3.75f,2.42f+pass*.065f);scroll+=speed;
-        vy=min(7,vy+.246f);y+=vy;
+        vy=min(7,vy+.246f);y+=vy+stream();
         if(y<25||y>605){crash(315);y=clip(y,25,605);}
         for(int i=0;i<3&&result==0;i++){
             xx[i]-=speed;float delta=abs(y-center(i));
             if(abs(xx[i]-172)<53&&delta>gap()-20)crash(center(i));
-            if(xx[i]<117&&xx[i]+speed>=117){
-                pass++;score+=delta<40&&guard==0?160:100;fx(delta<40?4:5);level=pass/6+1;
-                if(mode<2&&pass>=(mode==0?12:18)){note="抵达星海";end(true);return;}
+            if(!got[i]&&abs(xx[i]-172)<32&&delta<41&&guard==0){
+                got[i]=true;spark=23;stars++;collected++;score+=100;fx(4);
+                if(stars==quota()){
+                    if(mode<2&&level>=mode+2){note="收集 "+collected+" 颗星";end(true);return;}
+                    stars=0;level++;shield=min(3,shield+1);msg("星星收齐  ·  第 "+level+" 段");fx(8);
+                }
             }
-            if(xx[i]<-62){xx[i]+=960;yy[i]=clip(yy[(i+2)%3]+rand(281)-140,177,448);}
+            if(xx[i]<117&&xx[i]+speed>=117){
+                pass++;score+=60;if(!got[i])fx(5);
+            }
+            if(xx[i]<-62){got[i]=false;xx[i]+=960;yy[i]=clip(yy[(i+2)%3]+rand(281)-140,177,448);}
         }
     }
     void jelly(P p,int t){
@@ -77,8 +96,20 @@ public final class Play extends Game {
         for(int i=0;i<3;i++){
             float x=xx[i],y=center(i);if(x>850)continue;
             pillar(p,x,y-gap(),true);pillar(p,x,y+gap(),false);
-            if(x>135)p.star(x,y,14+3*sinf(t*.1f),Y);
+            if(drift(i)!=0){
+                for(int j=0;j<7;j++){
+                    float u=x-207+20*j;
+                    for(int k=0;k<5;k++){
+                        float v=(j*91+k*126+t*drift(i)*3.6f%630+630)%630;
+                        int c=drift(i)>0?0x6cb4d8:0x62e4cb;
+                        p.line(u,v,u,v-32*drift(i),2,c);
+                        p.poly(c,u,v+6*drift(i),u-6,v-4*drift(i),u+6,v-4*drift(i));
+                    }
+                }
+            }
+            if(!got[i]&&x>125)p.star(x,y,14+3*sinf(t*.1f),Y);
         }
+        if(spark>0)for(int j=0;j<7;j++)p.star(172+(64-spark*2)*cosf(j*.897f),y+(64-spark*2)*sinf(j*.897f),spark*.35f,Y);
         if(jet>0)for(int i=-1;i<=1;i++)p.dot(172+i*14,y+81-jet*4,jet*.5f,W);
         p.push(172,y+(flying?0:9*sinf(t*.08f)),1,vy*3);jelly(p,t);p.pop();
         if(guard>0&&guard%16<10)p.ring(172,y+41,6,2,M,B);

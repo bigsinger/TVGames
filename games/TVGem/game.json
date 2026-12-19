@@ -2,8 +2,8 @@
   "order": 220,
   "namespace": "com.bigsinger.tvgem",
   "activity": "com.bigsinger.tvgem.MainActivity",
-  "title": "宝石三消",
-  "subtitle": "让棱镜坠落，连锁点亮矿井",
+  "title": "消消乐",
+  "subtitle": "交换宝石、冰糖和水果，触发连消",
   "minSdk": 19,
   "prefix": "tvgem",
   "arcade": true

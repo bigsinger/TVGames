@@ -87,6 +87,7 @@ public final class BoardView extends View {
     public interface Callback {
         void onCellTap(int row, int col);
         void onMenuTap();
+        void onHelpTap();
         void onResumeTap();
     }
 
@@ -266,10 +267,8 @@ public final class BoardView extends View {
             box(canvas, left, 698, left + width * progress, 704, 3, ACCENT, Color.TRANSPARENT);
         }
         line(canvas, left, 742, infoRight - 22, 742, LINE, 1);
-        int[] tips = {R.string.mines_side_move, R.string.mines_side_flag, R.string.mines_side_open, R.string.mines_side_menu};
-        for (int i = 0; i < tips.length; i++) {
-            fitText(canvas, getContext().getString(tips[i]), left, 792 + i * 46, width, 26, DIM, false);
-        }
+        box(canvas, left, 788, infoRight - 22, 886, 14, 0xff173b3b, 0xff358c81);
+        text(canvas, "?   玩法", center, 849, 33, ACCENT, true, true);
         fitText(canvas, getContext().getString(soundEnabled ? R.string.mines_sound_on : R.string.mines_sound_off),
                 left, 1018, width, 24, DIM, false);
         fitText(canvas, getContext().getString(R.string.mines_side_back), left, 1053, width, 23, DIM, false);
@@ -452,7 +451,9 @@ public final class BoardView extends View {
         if (engine == null || scale <= 0) { return true; }
         float x = (touchX - offsetX) / scale;
         float y = (touchY - offsetY) / scale;
-        if (menuBounds.contains(x, y) || (x >= infoLeft && x <= infoRight && y >= 374 && y <= 567)) {
+        if (x >= infoLeft && x <= infoRight && y >= 770 && y <= 908) {
+            callback.onHelpTap();
+        } else if (menuBounds.contains(x, y) || (x >= infoLeft && x <= infoRight && y >= 374 && y <= 567)) {
             callback.onMenuTap();
         } else if (paused) {
             callback.onResumeTap();

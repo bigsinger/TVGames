@@ -6,6 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
+    @Override public String guide(){return "按方向开始移动，提前转向，吃果实并避开身体。\n对战时给自己留出转弯空间。步数谜题里按 OK 可重试。";}
     @Override public int instrument(){return PLUCK;}
     private static final long serialVersionUID=1;
     public Play(){
