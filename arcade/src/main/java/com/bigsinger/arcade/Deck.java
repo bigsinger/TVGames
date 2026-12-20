@@ -251,7 +251,7 @@ final class Deck extends View {
         clearInput();last=residual=0;
         focus=state==MENU?game.mode:0;
         page=state;entered=SystemClock.uptimeMillis();focusAt=0;
-        scoreFrom=scoreTo=game.score;scoreAt=0;
+        scoreFrom=scoreTo=game.displayScore();scoreAt=0;
         describe();
         invalidate();
     }
@@ -285,7 +285,7 @@ final class Deck extends View {
     private boolean save(){
         if(blocked){failed=true;return false;}
         if(page==MENU)return true;
-        best=Math.max(game.score,best);
+        best=Math.max(game.displayScore(),best);
         SharedPreferences.Editor e=prefs.edit().putInt("mode",game.mode).putInt("best"+game.mode,best)
                 .putBoolean("resume",game.result==0);
         if(game.result!=0)e.remove(slot());
@@ -357,7 +357,10 @@ final class Deck extends View {
         if(page==OVER&&SystemClock.uptimeMillis()-entered<UNLOCK)return;
         if(k!=A){
             previousFocus=focus;focusAt=SystemClock.uptimeMillis();
-            focus=(focus+(k==D||k==R?1:rows()-1))%rows();
+            if(gridMenu()&&(k==L||k==R)){
+                int other=focus<menuRows()?focus+menuRows():focus-menuRows();
+                focus=Math.min(rows()-1,other);
+            }else focus=(focus+(k==D||k==R?1:rows()-1))%rows();
             describe();play(0);invalidate();return;
         }
         if(!remix||page!=MENU&&page!=PAUSE)play(0);
@@ -384,8 +387,10 @@ final class Deck extends View {
         change(PLAY);save();
     }
     private int rows(){return page==MENU?game.modes.length:page==PAUSE?pause.length:page==RESET?2:3;}
-    private int pitch(){return rows()>=7?79:90;}
-    private int first(){return page==MENU?376-rows()*pitch()/2:411-rows()*34;}
+    private boolean gridMenu(){return page==MENU&&rows()>7;}
+    private int menuRows(){return gridMenu()?(rows()+1)/2:rows();}
+    private int pitch(){return gridMenu()?Math.min(106,548/menuRows()):rows()>=7?79:90;}
+    private int first(){return page==MENU?376-menuRows()*pitch()/2:411-rows()*34;}
     private void clearInput(){
         pad.input.clear();
         boardId=game.held=game.secondHeld=-1;
@@ -418,7 +423,12 @@ final class Deck extends View {
     }
     @Override public boolean performClick(){
         super.performClick();
-        if(page==PLAY&&second(LocalPlayers.TOUCH)){secondDown(A);return true;}
+        if(page==PLAY&&second(LocalPlayers.TOUCH)){
+            int action=game.touchKey();
+            if(action==A)secondDown(A);
+            else{lastBack=0;lastInput=action;actions++;game.secondKey(action);check();}
+            return true;
+        }
         if(page==PLAY&&game.touchKey()!=A){
             lastBack=0;lastInput=game.touchKey();
             actions++;game.key(lastInput);check();
@@ -474,6 +484,11 @@ final class Deck extends View {
             int dy=page==MENU?pitch():68, idx=(int)((y-first())/dy);
             if(y>=first()&&idx<rows()&&y<first()+(idx+1)*dy-6
                     &&x>=(page==MENU?660:398)&&x<(page==MENU?1220:882)){
+                if(gridMenu()){
+                    if(idx>=menuRows()||x>=933&&x<947)return true;
+                    if(x>=947)idx+=menuRows();
+                    if(idx>=rows())return true;
+                }
                 focus=idx;performClick();
             }else if(page==MENU&&x<234&&y>600)back();
             return true;
@@ -536,6 +551,7 @@ final class Deck extends View {
         }
         c.restore();
     }
+    private static String number(int n){return n<10?"0"+n:""+n;}
     private void menu(){
         int a=game.color;
         p.grad(0x132541,INK);
@@ -552,21 +568,31 @@ final class Deck extends View {
         p.text("返回退出",133,644,21,W);
         p.label(touchPad?"轻触右侧玩法开始":"方向键选择   ·   OK 开始",260,644,20,SOFT,355);
         p.label("选择玩法",669,first()-54,28,W,315);
-        p.word("0"+(focus+1)+"   /   0"+rows(),1210,first()-54,22,a,126,1);
+        p.word(number(focus+1)+"   /   "+number(rows()),1210,first()-54,22,a,126,1);
         float slide=polish?Math.min(1,(SystemClock.uptimeMillis()-focusAt)/138f):1;
         if(slide<1)postInvalidateOnAnimation();
         for(int i=0;i<rows();i++){
             boolean on=i==focus;
-            int y=first()+i*pitch(),fg=on?INK:W;
+            int y=first()+i%menuRows()*pitch(),fg=on?INK:W;
             float glow=on?slide:i==previousFocus?1-slide:0;
-            p.tile(661,y,556,pitch()-11,slide>=1?(on?a:0x192943):mix(0x192943,a,glow),12);
+            int fill=slide>=1?(on?a:0x192943):mix(0x192943,a,glow);
             if(slide<1)fg=glow>.48f?INK:W;
+            if(gridMenu()){
+                int x=i<menuRows()?661:947;
+                p.tile(x,y,271,pitch()-12,fill,12);
+                p.label(on?"▶":number(i+1),x+13,y+29,18,on?INK:a,28);
+                p.label(game.modes[i],x+47,y+29,23,fg,162);
+                if(prefs.contains("run"+i))p.word("续玩",x+257,y+29,17,fg,47,1);
+                p.label(game.goals[i],x+14,y+pitch()-40,18,on?0x213450:SOFT,243);
+                continue;
+            }
+            p.tile(661,y,556,pitch()-11,fill,12);
             p.word(on?"▶":"0"+(i+1),699,y+38,22,on?INK:a,46,0);
             p.label(game.modes[i],737,y+25,26,fg,330);
             p.label(game.goals[i],737,y+(pitch()==79?50:55),18,on?0x213450:SOFT,452);
             if(prefs.contains("run"+i))p.word("续玩",1190,y+25,19,fg,84,1);
         }
-        p.label("最佳成绩     "+prefs.getInt("best"+focus,0),667,first()+rows()*pitch()+28,22,a,500);
+        p.label("最佳成绩     "+prefs.getInt("best"+focus,0),667,first()+menuRows()*pitch()+28,22,a,500);
     }
     private void playfield(Canvas c){
         int a=game.color;
@@ -582,8 +608,8 @@ final class Deck extends View {
         }
         c.restore();
         long now=SystemClock.uptimeMillis();
-        if(scoreTo!=game.score){
-            scoreFrom=scoreTo;scoreTo=game.score;scoreAt=now;
+        if(scoreTo!=game.displayScore()){
+            scoreFrom=scoreTo;scoreTo=game.displayScore();scoreAt=now;
         }
         float progress=polish&&page==PLAY?Math.min(1,(now-scoreAt)/240f):1;
         int value=scoreTo-Math.round((scoreTo-scoreFrom)*(1-progress)*(1-progress));
@@ -598,7 +624,7 @@ final class Deck extends View {
             p.label("第 "+game.level+" 关",32,212,20,SOFT,98);
             p.word(clock(game.t),224,212,20,SOFT,91,1);
             p.label(""+value,31,254,32,Game.Y,192);
-            p.label("最佳  "+Math.max(best,game.score),32,293,18,SOFT,191);
+            p.label("最佳  "+Math.max(best,game.displayScore()),32,293,18,SOFT,191);
             p.label(game.status,32,334,22,W,191);
             p.label(game.detail,32,371,20,a,191);
             c.restore();
@@ -611,7 +637,7 @@ final class Deck extends View {
         p.label("得分",35,242,18,SOFT,170);
         p.label(""+value,33,287,39,Game.Y,173);
         if(progress<1&&scoreTo>scoreFrom)p.word("+"+(scoreTo-scoreFrom),201,242-10*progress,18,M,90,1);
-        p.label("最佳  "+Math.max(best,game.score),35,338,20,W,170);
+        p.label("最佳  "+Math.max(best,game.displayScore()),35,338,20,W,170);
         p.label("第 "+game.level+" 关",35,388,23,a,170);
         p.label(game.status,35,444,23,W,173);
         p.label(game.detail,35,486,21,SOFT,173);
@@ -653,7 +679,7 @@ final class Deck extends View {
         p.box(322,474,636,131,shade(color,.6f),24);
         p.box(326,478,628,123,INK,21);
         p.text(game.localPair()?"比赛结束":won?"挑战成功":"本局结束",640,516,35,color);
-        p.word(game.note+"   ·   "+game.score+" 分   ·   "+clock(game.t),640,566,22,W,577,0);
+        p.word(game.note+"   ·   "+game.displayScore()+" 分   ·   "+clock(game.t),640,566,22,W,577,0);
         if(won)for(int i=0;i<38;i++){
             float x=640+(i%2==0?1:-1)*(90+((i*73)%330)*v);
             float y=537-v*(550+i*37%540)+560*v*v;
@@ -669,7 +695,7 @@ final class Deck extends View {
         String title=page==PAUSE?"游戏暂停":page==RESET?"重新开始？":game.localPair()?"比赛结束":game.result==1?"挑战成功":"本局结束";
         p.text(title,640,y-102,36,a);
         String sub=page==PAUSE?(failed?"保存失败，请检查空间":"进度已保存  ·  返回键继续"):
-                page==RESET?"当前模式的进度将被替换":game.note+"    得分 "+game.score;
+                page==RESET?"当前模式的进度将被替换":game.note+"    得分 "+game.displayScore();
         p.word(sub,640,y-48,21,W,496,0);
         pause[1]="音效    "+(muted?"关闭":"开启");
         String[] items=page==PAUSE?pause:page==RESET?ASK:END;

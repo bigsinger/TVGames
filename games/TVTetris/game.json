@@ -5,7 +5,7 @@
   "applicationId": "com.bigsinger.tvgames.tetris",
   "activity": "com.bigsinger.tvtetris.StudioActivity",
   "title": "俄罗斯方块",
-  "subtitle": "旋转拼合，挑战连消纪录",
+  "subtitle": "马拉松、星标消除和同屏双人比分赛",
   "minSdk": 17,
   "prefix": "blocks"
 }

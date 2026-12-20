@@ -21,6 +21,7 @@ public abstract class Game implements Serializable {
     public transient int secondary=-1;
     public transient int secondHeld=-1;
     public boolean localPair(){return false;}
+    public int displayScore(){return score;}
     public void secondKey(int k){}
     public void secondTouch(float x,float y,boolean first){if(first)secondKey(A);}
     public String seatLabel(int number){return "玩家 "+number;}
@@ -29,6 +30,8 @@ public abstract class Game implements Serializable {
         this.title=title;this.topic=topic;this.color=color;this.modes=modes;this.goals=goals;
     }
     public final void start(int m,int s){mode=m;seed=s==0?517:s;init();}
+    /** 在首个随机数产生前调用，双方得到相同的初始随机序列。 */
+    protected final void startTwin(Game other){other.start(mode,seed);}
     public abstract void init();
     /** 游戏可独立换存档空间，避免删改模式后把旧局读成另一种玩法。 */
     public String storage(){return "arcade."+getClass().getName();}

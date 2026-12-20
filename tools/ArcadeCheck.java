@@ -41,6 +41,12 @@ public final class ArcadeCheck extends P {
                         for(;i<3600&&g.result==0;i++){
                             if(i%10==0){
                                 g.held=-1;
+                                if(g.localPair()){
+                                    int other=input.nextInt(6);
+                                    g.secondHeld=other<4?other:-1;
+                                    if(other<=4)g.secondKey(other);
+                                    else g.secondTouch(input.nextInt(800),input.nextInt(640),true);
+                                }
                                 if(input.nextInt(4)==0){
                                     g.touch(input.nextInt(800),input.nextInt(640),true);
                                     if(g.result==0)g.touch(input.nextInt(800),input.nextInt(640),false);
@@ -57,7 +63,7 @@ public final class ArcadeCheck extends P {
                                 if(canvas.stack!=0)throw new AssertionError("未还原画布");
                             }
                             if(i%379==157&&g.result==0){
-                                g.resetInput();g.held=-1;
+                                g.resetInput();g.held=g.secondHeld=-1;
                                 byte[] data=g.snapshot();
                                 Game restored=Game.read(data,type);
                                 restored.resetInput();
