@@ -6,6 +6,26 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlayTest {
+    @Test public void warningFollowsAnEarlierFuseAcrossCornersButStopsAtCrates() throws Exception {
+        Play g=new Play();g.start(2,6);Arrays.fill(g.b,0);
+        g.bomb[0]=109;g.bomb[2]=90;g.bomb[32]=18;g.bomb[34]=92;
+        for(int block:new int[]{1,2,Play.STEEL_BOX,Play.DENT}){
+            g.b[33]=block;
+            int[] due=g.warningTimes();
+            assertEquals(18,due[0]);assertEquals(18,due[2]);assertEquals(92,due[34]);
+        }
+        g.b[33]=0;byte[] save=g.snapshot();assertEquals(18,g.warningTimes()[34]);
+        assertArrayEquals(save,g.snapshot());assertEquals(92,g.bomb[34]);
+        for(int i=0;i<17;i++)g.tick();
+        assertEquals(1,g.warningTimes()[0]);assertEquals(92,g.bomb[0]);
+        g.tick();for(int b:g.bomb)assertEquals(0,b);
+    }
+    @Test public void breakingAConnectionRestoresTheTrueFuseTime(){
+        Play g=new Play();g.start(2,9);Arrays.fill(g.b,0);g.bomb[0]=10;g.bomb[2]=95;
+        assertEquals(10,g.warningTimes()[2]);g.b[1]=2;
+        assertEquals(95,g.warningTimes()[2]);
+    }
+
     @Test public void resumeAndReplay() throws Exception {
         for(int m=0;m<new Play().modes.length;m++){
             Play p=new Play();p.start(m,19);

@@ -6,6 +6,27 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlayTest {
+    @Test public void comboLightsResetAfterScoringWindow(){
+        Play g=new Play();g.start(1,7);g.insert();assertEquals(1,g.streak);
+        for(int i=0;i<Play.COMBO_WINDOW;i++)g.tick();
+        assertEquals(1,g.streak);g.tick();assertEquals(0,g.streak);
+    }
+    @Test public void collapsingMarblesUseVisiblePositionsAndQueueOnlyOneShot(){
+        Play g=new Play();g.start(1,8);
+        int old=g.pos(g.aim+2);
+        float x=g.pathX[old],y=g.pathY[old];
+        // 用异色尾部阻止额外连锁，第一颗尾珠在收拢时应仍可点中。
+        g.balls[g.aim+2]=(g.color1+1)%4;
+        g.balls[g.aim-1]=(g.color1+2)%4;
+        int index=g.aim;
+        g.insert();assertEquals(13,g.slide);g.aim=0;
+        g.touch(x,y,true);assertEquals(index,g.aim);
+        int ammo=g.ammo;g.touch(x,y,true);g.key(Game.A);
+        assertTrue(g.pending);assertEquals(ammo,g.ammo);
+        for(int i=0;i<13;i++)g.tick();
+        assertEquals(ammo-1,g.ammo);assertFalse(g.pending);assertTrue(g.flight>0);
+    }
+
     @Test public void resumeAndReplay() throws Exception {
         for(int m=0;m<new Play().modes.length;m++){
             Play p=new Play();p.start(m,19);

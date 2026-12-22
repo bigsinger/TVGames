@@ -19,6 +19,27 @@ public class PlayTest {
         p.touch(20,130,true);p.resetInput();
         assertFalse(p.drag);
     }
+    @Test public void pulseClearsHostilesWithoutCuttingHitProtection(){
+        Play g=new Play();g.start(0,9);g.hurt();
+        int protectedFrames=g.shield;
+        for(int type=0;type<4;type++)g.shots.add(new Play.Unit(100,100,0,0,type,0));
+        g.key(Game.A);
+        assertEquals(protectedFrames,g.shield);
+        assertEquals(0,g.energy);assertEquals(3,g.shots.size());
+        for(Play.Unit b:g.shots)assertNotEquals(1,b.type);
+    }
+    @Test public void warningMatchesAlternatingBossVolley(){
+        Play g=new Play();g.start(2,4);g.spawn();
+        Play.Unit e=g.enemies.get(0);e.y=105;
+        for(int volley=2;volley<=5;volley++){
+            e.age=42*volley-19;assertEquals(0,g.bossWarning(e));
+            e.age++;int warning=g.bossWarning(e);assertTrue(warning>0);
+            e.age+=18;g.shots.clear();g.fire(e);
+            assertEquals(2*warning+1,g.shots.size());
+            assertEquals(0,g.bossWarning(e));
+        }
+    }
+
     @Test public void resumeAndReplay() throws Exception {
         for(int m=0;m<new Play().modes.length;m++){
             Play p=new Play();p.start(m,19);

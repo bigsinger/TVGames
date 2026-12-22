@@ -29,4 +29,36 @@ public class PlayTest {
         Play a=new Play(),b=new Play();a.start(2,1);b.start(2,2);assertEquals(a.saved,b.saved);
         Play p=new Play();p.start(4,44);p.elapsed=5399;p.tick();assertEquals(-1,p.result);
     }
+
+    @Test public void blockedChordsExplainMissingFlagsWithoutChangingCells() {
+        Play g=new Play();g.start(3,67);
+        assertEquals(g.mine.getOpenedCount(),g.opened);
+        for(int r=0;r<g.mine.getRows();r++)for(int c=0;c<g.mine.getCols();c++){
+            if(!g.mine.getCell(r,c).isOpened()||g.mine.getCell(r,c).getAdjacentMines()==0)continue;
+            g.x=c;g.y=r;
+            String before=g.saved;
+            g.key(Game.A);g.key(Game.A);
+            assertTrue(g.note.contains("面旗"));
+            assertEquals(before,g.mine.serialize());
+            assertTrue(g.hint().contains("已标"));
+            return;
+        }
+        fail("没有数字格");
+    }
+
+    @Test public void flagsProtectTilesAndRescueShowsProgress(){
+        Play g=new Play();g.start(4,42);
+        g.act(false);g.act(true);
+        assertEquals(1,g.mine.getFlagCount());
+        assertEquals(0,g.opened);assertTrue(g.note.contains("取消旗帜"));
+        g.act(false);g.act(true);
+        assertTrue(g.status.contains(" / 50"));
+        assertEquals(g.mine.getOpenedCount(),g.opened);
+    }
+
+    @Test public void difficultyGapsAreInactive(){
+        Play g=new Play();g.start(0,3);
+        g.touch(400,205,true);assertTrue(g.choosing);
+        g.touch(400,225,true);assertFalse(g.choosing);assertEquals(1,g.difficulty);
+    }
 }

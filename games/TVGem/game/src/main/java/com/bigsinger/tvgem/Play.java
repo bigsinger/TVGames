@@ -54,13 +54,23 @@ public final class Play extends Game {
         return any;
     }
     void swap(int a,int b1){int v=b[a];b[a]=b[b1];b[b1]=v;}
+    // 只对本次交换立刻产生的消除评分，不预读掉落，也不动随机数。
+    int hintValue(){
+        int gain=0;
+        for(int i=0;i<64;i++)if(mark[i])gain+=mode==1&&ice[i]?66:1;
+        return gain;
+    }
     boolean hint(){
+        boolean[] saved=mark;
+        mark=new boolean[64];
+        int best=0;
         for(int i=0;i<64;i++)for(int k=2;k<4;k++){
             int z=next(i,k);if(b[z]==b[i])continue;
-            swap(i,z);boolean ok=matches(false);swap(i,z);
-            if(ok){h=i;j=z;return true;}
+            swap(i,z);int gain=matches(true)?hintValue():0;swap(i,z);
+            if(gain>best){best=gain;h=i;j=z;}
         }
-        return false;
+        mark=saved;
+        return best!=0;
     }
     int origin,dest,travel;
     boolean valid;
@@ -70,8 +80,9 @@ public final class Play extends Game {
         valid=matches(true);if(!valid){swap(cur,z);return;}
         cur=z;if(mode!=2)moves--;chain=1;wait=15;
     }
+    boolean locked(){return result!=0||wait+drop+travel>0||mode==2&&t>=5400;}
     public void key(int k){
-        if(wait+drop+travel>0)return;
+        if(locked())return;
         idle=0;
         if(k==A){picked=!picked;fx(0);}
         else if(!picked)cur=next(cur,k);
@@ -79,7 +90,7 @@ public final class Play extends Game {
     }
     public void touch(float x,float y,boolean first){
         int z=hit(x,y);
-        if(!first||z<0||wait+drop+travel>0)return;
+        if(!first||z<0||locked())return;
         idle=0;
         if(picked)for(int k=0;k<4;k++)if(z!=cur&&next(cur,k)==z){exchange(z);return;}
         picked=z!=cur||!picked;cur=z;
@@ -98,8 +109,8 @@ public final class Play extends Game {
         drop=14;fx(chain==1?4:8);
     }
     public void step(){
-        status=mode==2?"剩余 "+clock(5400-t):"剩余 "+moves+" 步";
-        detail=mode==1?"蓝冰 "+frozen:"收集 "+total;confirm=picked?"取消":"选择";keys=picked?"方向键交换":"移动光标";
+        status=mode==2?"剩余 "+clock(5459-t):"剩余 "+moves+" 步";
+        detail=mode==1?"蓝冰 "+frozen:mode==2?score+" / 3000 分":"收集 "+total+" / 75";confirm=picked?"取消":"选择";keys=picked?"方向键交换":"移动光标";
         if(travel>0){if(--travel==0)fx(valid?5:2);return;}
         if(wait>0){if(--wait==0)collapse();return;}
         if(drop>0){
@@ -153,7 +164,12 @@ public final class Play extends Game {
             gem(p,b[valid?origin:dest]-1,x(dest)-dx,y(dest)-dy,.85f);
             gem(p,b[valid?dest:origin]-1,x(origin)+dx,y(origin)+dy,1);
         }
-        p.text(chain>1?chain+" 连锁  ·  "+total+" 颗":"四连可清除整行或整列",400,610,22,chain>1?Y:SOFT);
+        if(idle>360){
+            float x=(x(h)+x(j))*.5f,y=(y(h)+y(j))*.5f;
+            p.dot(x,y,17,INK);
+            p.text(x(h)==x(j)?"↕":"↔",x,y,24,G);
+            p.text(mode==1?"建议交换绿框两格  ·  优先破冰":"建议交换绿框两格  ·  优先多消",400,610,22,G);
+        }else p.text(chain>1?chain+" 连锁  ·  "+total+" 颗":"四连可清除整行或整列",400,610,22,chain>1?Y:SOFT);
     }
     public void cover(P p){
         p.grad(0x301759,0x682b63);

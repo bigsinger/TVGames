@@ -47,4 +47,26 @@ public class PlayTest {
             p.cur=k;p.key(Game.A);assertEquals(fresh,Arrays.deepToString(p.water));
         }
     }
+
+    @Test public void hintFollowsEquivalentBottlePermutation(){
+        for(int m=0;m<3;m++){
+            Play p=new Play();p.start(m,19);
+            int a=p.route[0]/10,b=p.route[0]%10;
+            int[] row=p.water[a];p.water[a]=p.water[b];p.water[b]=row;
+            int h=p.height[a];p.height[a]=p.height[b];p.height[b]=h;
+            assertTrue(p.rejoin()>=0);
+            int step=p.rejoin();assertTrue(p.legal(step/10,step%10));
+        }
+    }
+    @Test public void resetProtectsProgressAndDoesNotSurvivePause(){
+        Play p=new Play();p.start(2,7);
+        for(int k=0;k<2;k++){
+            p.cur=p.count+1;p.key(Game.A);p.key(Game.A);
+            for(int t=0;t<24;t++)p.tick();
+        }
+        p.cur=p.count+2;p.key(Game.A);
+        assertTrue(p.resetWindow>0);assertEquals(2,p.steps);
+        p.resetInput();p.key(Game.A);assertEquals(2,p.steps);
+        p.key(Game.A);assertEquals(0,p.steps);assertTrue(Arrays.deepEquals(p.initial,p.water));
+    }
 }

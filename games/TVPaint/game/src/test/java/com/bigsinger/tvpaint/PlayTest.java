@@ -29,4 +29,28 @@ public class PlayTest {
         }
         assertEquals(1,p.result);
     }
+
+    @Test public void landingPreviewMatchesMoveAndUndo(){
+        Play p=new Play();p.start(1,73);
+        for(int i=0;i<12;i++){
+            p.load(i);
+            int start=p.pos,left=p.remaining;
+            int[] board=p.cells.clone();
+            p.touch(110+(start%p.n+.5f)*580/p.n,30+(start/p.n+.5f)*580/p.n,true);
+            p.touch(2,300,true);
+            assertTrue(p.undo.isEmpty());
+            for(int k=0;k<4;k++){
+                int dest=p.landing(k),gain=p.gain(dest,k);
+                assertArrayEquals(board,p.cells);
+                p.key(k);
+                assertEquals(dest,p.pos);assertEquals(left-gain,p.remaining);
+                if(dest!=start){
+                    assertEquals(1,p.undo.size());
+                    p.key(Game.A);
+                }
+                assertEquals(start,p.pos);assertEquals(left,p.remaining);
+                assertArrayEquals(board,p.cells);assertTrue(p.undo.isEmpty());
+            }
+        }
+    }
 }

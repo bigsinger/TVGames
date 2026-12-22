@@ -6,6 +6,40 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlayTest {
+    @Test public void widePaddleStaysInPlayAndAimReflectsAtSideWalls(){
+        Play g=new Play();g.start(0,2);g.move(0);g.aim=-1;
+        assertTrue(g.previewX(180)>g.previewX(72));
+        g.loot.add(new Play.Ball(g.bar,561,0,2));g.tick();
+        assertTrue(g.wide>0);assertTrue(g.bar-g.width()/2f>=10);
+        g.move(800);g.aim=1;
+        assertTrue(g.previewX(180)<g.previewX(106));
+        assertTrue(g.bar+g.width()/2f<=790);
+    }
+    @Test public void coreCooldownPreventsDoubleDamageButBothBallsBounce(){
+        Play g=new Play();g.start(4,2);
+        for(int i=0;i<2;i++){
+            Play.Ball b=new Play.Ball(g.boss(),105,0,-1);
+            g.travel(b);assertTrue(b.w>0);
+        }
+        assertEquals(11,g.core);assertEquals(150,g.score);
+    }
+    @Test public void twelfthReturnStillPlaysAndLossFreezesScore(){
+        Play g=new Play();g.start(3,4);g.contacts=1;
+        Play.Ball b=new Play.Ball(g.bar,562,0,1);g.balls.add(b);g.tick();
+        assertEquals(0,g.contacts);assertEquals(0,g.result);assertTrue(b.w<0);
+        b.y=562;b.w=1;g.loot.add(new Play.Ball(g.bar,560,0,2));g.tick();
+        assertEquals(-1,g.result);assertEquals(0,g.contacts);assertEquals(0,g.score);
+    }
+
+    @Test public void clearedFieldIsSafeFromAnotherReturnInTheSameFrame(){
+        Play g=new Play();g.start(3,6);g.level=5;g.contacts=0;
+        Arrays.fill(g.bricks,0);g.bricks[0]=1;g.remaining=1;
+        g.balls.add(new Play.Ball(g.bar,562,0,1));
+        g.balls.add(new Play.Ball(48,119,0,-1));
+        g.tick();assertEquals(1,g.result);assertEquals(25,g.score);
+        assertEquals(0,g.remaining);assertEquals(0,g.contacts);
+    }
+
     @Test public void resumeAndReplay() throws Exception {
         for(int m=0;m<new Play().modes.length;m++){
             Play p=new Play();p.start(m,19);

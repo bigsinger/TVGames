@@ -33,11 +33,20 @@ public final class Play extends Game {
     }
     boolean link(int a,int z){
         if(a==z||b[a]==0||b[a]!=b[z])return false;
+        // 先看直线和单弯，避免相邻两张的电光跑到场外再绕回来。
+        if((a%10==z%10||a/10==z/10)&&via(a,a,z,z))return true;
+        if(a%10!=z%10&&a/10!=z/10){
+            int corner=a/10*10+z%10;
+            if(via(a,corner,corner,z))return true;
+            corner=z/10*10+a%10;
+            if(via(a,corner,corner,z))return true;
+        }
         for(int x=0;x<10;x++)if(via(a,a/10*10+x,z/10*10+x,z))return true;
         for(int y=0;y<80;y+=10)if(via(a,y+a%10,y+z%10,z))return true;
         return false;
     }
     boolean hint(){
+        if(pick>=0)for(int i=11;i<=68;i++)if(link(pick,i)){h1=pick;h2=i;return true;}
         for(int i=11;i<=68;i++)for(int j=i+1;j<=68;j++)
             if(link(i,j)){h1=i;h2=j;return true;}
         return false;
@@ -81,7 +90,7 @@ public final class Play extends Game {
         if(flash>0)return;
         idle=0;
         if(k!=A){cur=11+(cur%10+7+DX[k])%8+10*((cur/10+5+DY[k])%6);return;}
-        if(b[cur]==0){pick=-1;idle=360;fx(4);return;}
+        if(b[cur]==0){pick=-1;idle=360;hint();fx(4);return;}
         if(pick==cur)pick=-1;
         else if(pick<0){pick=cur;fx(0);}
         else if(link(pick,cur)){
@@ -92,7 +101,9 @@ public final class Play extends Game {
     }
     public void step(){
         if(t-last>=(mode==1?300:220))combo=0;
-        idle++;status=pairs+" / 24 对";detail=mode==2?"倒计时 "+clock(7200-t):"连消  × "+combo;
+        idle++;
+        if(idle==360&&pick>=0&&flash==0)hint();
+        status=pairs+" / 24 对";detail=mode==2?"倒计时 "+clock(7259-t):"连消  × "+combo;
         if(flash>0&&--flash==0){
             b[cur]=b[pick]=0;pick=-1;
             if(pairs==24){note="全部配对";end(true);return;}
@@ -133,7 +144,9 @@ public final class Play extends Game {
             int id=k<8?pick:cur;float r=55-flash*2.5f;
             p.star(x(id)+r*cosf(k*.785f),y(id)+r*sinf(k*.785f),3+flash*.46f,k%2==0?Y:W);
         }
-        p.text(mode==1?"五秒内连续配对，三连奖海星   ·   空位按 OK 提示":"外圈可通行    ·    停留六秒自动提示",400,599,19,M);
+        String tip=mode==1?"五秒内连续配对，三连奖海星   ·   空位按 OK 提示":"外圈可通行    ·    停留六秒自动提示";
+        if(idle>=360&&pick>=0)tip=h1==pick?"绿色框是可连的另一张":"这张暂时连不上，试试另一对";
+        p.text(tip,400,599,19,M);
     }
     void symbol(P p,int i,float x,float y){
         if(mode==0){p.fruit(i,x,y,58);return;}

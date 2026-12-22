@@ -6,6 +6,31 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlayTest {
+    @Test public void forgeForecastMatchesPurchaseWithoutMutatingHistory(){
+        for(int m=0;m<3;m++)for(int l=1;l<=12;l++)for(int item=0;item<3;item++){
+            Play g=new Play();g.level=l;g.start(m,45);
+            g.gold=140;g.atk=2*l+6;g.hp=222;
+            g.key(Game.L);
+            for(int i=0;i<item;i++)g.key(Game.D);
+            int[] loss=new int[121];
+            for(int i=0;i<121;i++)if("gmhB".indexOf(g.cells[i])>=0)loss[i]=g.previewLoss(i);
+            int future=g.previewHp();assertEquals(140,g.gold);assertTrue(g.undo.isEmpty());
+            assertEquals(222,g.hp);assertEquals(2*l+6,g.atk);assertEquals(4,g.def);
+            g.key(Game.A);assertFalse(g.shopping);assertEquals(future,g.hp);
+            for(int i=0;i<121;i++)if("gmhB".indexOf(g.cells[i])>=0)assertEquals(loss[i],g.cost(i));
+            g.key(Game.A);assertEquals(140,g.gold);assertEquals(222,g.hp);assertEquals(0,g.forge);
+        }
+    }
+    @Test public void forgeGapsDoNotSpendGoldAndBattleRequiresPositiveHp(){
+        Play g=new Play();g.start(0,7);g.gold=100;g.key(Game.L);
+        g.touch(670,291,true);g.touch(599,260,true);g.touch(783,260,true);
+        assertTrue(g.shopping);assertEquals(100,g.gold);assertEquals(0,g.forge);
+        g.key(Game.L);int enemy=new String(g.cells).indexOf('m');
+        g.atk=g.armor(enemy);assertEquals("攻击还差 1 点",g.battleOutcome(enemy));
+        g.atk=10;g.hp=g.cost(enemy);assertEquals("还差 1 生命",g.battleOutcome(enemy));
+        g.hp++;assertEquals("战后生命 1",g.battleOutcome(enemy));
+    }
+
     @Test public void resumeAndReplay() throws Exception {
         for(int m=0;m<new Play().modes.length;m++){
             Play p=new Play();p.start(m,19);

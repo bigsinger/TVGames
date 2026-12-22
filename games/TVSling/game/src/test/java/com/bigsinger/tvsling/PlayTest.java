@@ -25,6 +25,33 @@ public class PlayTest {
             assertTrue(g.result==1||g.level>l);
         }
     }
+    @Test public void predictedContactMatchesActualWindAndRadius(){
+        for(int m=0;m<3;m++)for(int level=1;level<=5;level++){
+            Play g=new Play();g.level=level;g.start(m,6);
+            int contact=g.preview(null);
+            assertTrue(contact>0);g.key(Game.A);
+            float previous=g.shots.get(0).vy;
+            for(int i=1;i<=contact;i++){
+                g.tick();
+                Play.Piece b=g.shots.get(0);
+                if(i<contact)assertEquals(previous+.36f,b.vy,.0001f);
+                else assertTrue(g.blast>0||b.vy<0);
+                previous=b.vy;
+            }
+        }
+    }
+    @Test public void settlingAllowsAimNotEarlyShotsAndBlastHasTwoRanges(){
+        Play g=new Play();g.start(2,17);
+        g.wait=4;int ammo=g.ammo;float angle=g.angle;
+        g.key(Game.R);g.key(Game.A);
+        assertEquals(angle+1,g.angle,0);assertTrue(g.shots.isEmpty());assertEquals(ammo,g.ammo);
+        Play.Piece core=new Play.Piece(0,0,42,42,2,1);
+        assertEquals(2,g.blastDamage(core,64));
+        assertEquals(0,g.blastDamage(core,65));
+        core.type=0;assertEquals(1,g.blastDamage(core,83));assertEquals(0,g.blastDamage(core,84));
+        g.transition=5;g.touch(240,100,true);assertEquals(angle+1,g.angle,0);
+    }
+
     @Test public void resumeAndReplay() throws Exception {
         for(int m=0;m<new Play().modes.length;m++){
             Play p=new Play();p.start(m,19);

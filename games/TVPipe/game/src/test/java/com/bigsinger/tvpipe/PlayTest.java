@@ -6,6 +6,23 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlayTest {
+    @Test public void crossPipesDoNotConsumeTheFinalTurn(){
+        Play g=new Play();g.start(1,44);g.cur=7;g.b[7]=15;g.budget=1;
+        g.key(Game.A);g.touch(g.x(7),g.y(7),true);
+        assertEquals(1,g.budget);assertEquals(0,g.result);assertEquals(0,g.spin);
+        g.b=g.solution.clone();g.cur=0;
+        for(int i=0;i<3;i++)g.b[0]=g.rot(g.b[0]);
+        g.flow();assertTrue(g.activeLeaks()>0);g.key(Game.A);
+        assertEquals(0,g.budget);assertEquals(36,g.count);assertEquals(0,g.activeLeaks());
+        assertEquals(0,g.result);assertTrue(g.delay>0);
+    }
+    @Test public void onlyCountLeaksOnTheWetSide(){
+        Play g=new Play();g.start(0,15);Arrays.fill(g.b,1);
+        g.b[0]=1<<Game.R;g.b[1]=3;g.flow();
+        assertEquals(2,g.count);assertEquals(1,g.activeLeaks());
+        assertEquals(1<<Game.U,g.leaks(1));assertEquals(0,g.leaks(0));
+    }
+
     @Test public void resumeAndReplay() throws Exception {
         for(int m=0;m<new Play().modes.length;m++){
             Play p=new Play();p.start(m,19);

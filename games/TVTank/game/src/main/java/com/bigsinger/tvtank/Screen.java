@@ -254,24 +254,40 @@ final class Screen {
             cut(322,12,240,42,5,INK);
             label(g.message,442,32,22,GOLD,BOLD,Paint.Align.CENTER,226);
         }
-        if (g.freeze>0 || g.fortify>0 || g.player.shield>0) {
-            int ticks=g.freeze>0?g.freeze:g.fortify>0?g.fortify:g.player.shield;
-            int color=g.freeze>0?0xd1aeff:g.fortify>0?GOLD:CYAN;
-            float length=g.freeze>0?360:g.fortify>0?720:540;
-            float px=(g.player.x+.5f)*CELL, py=(g.player.y+.5f)*CELL;
-            float bar=py>H*CELL-42?py-28:py+24;
-            box(px-20,bar,40,5,INK);
-            box(px-19,bar+1,38*Math.min(1,ticks/length),3,color);
-        }
+        timers(g,g.player,true);
+        if(g.mode==PAIR&&g.ally!=null)timers(g,g.ally,false);
         c.restore();
+    }
+
+    private void timers(Game g,Tank t,boolean global) {
+        float x=(t.x+.5f)*CELL, y=(t.y+.5f)*CELL;
+        int step=y>H*CELL-45?-6:6;
+        float bar=step<0?y-29:y+24;
+        if(t.shield>0){meter(x,bar,t.shield/540f,CYAN);bar+=step;}
+        if(global&&g.freeze>0){meter(x,bar,g.freeze/360f,0xd1aeff);bar+=step;}
+        if(global&&g.fortify>0)meter(x,bar,g.fortify/720f,GOLD);
+    }
+    private void meter(float x,float y,float ratio,int color){
+        box(x-20,y,40,5,INK);
+        box(x-19,y+1,38*Math.min(1,ratio),3,color);
     }
 
     private void vehicle(Game g,Tank t) {
         float x=(t.x+.5f)*CELL, y=(t.y+.5f)*CELL;
         float d=t.kind==TITAN?67:48;
         if(t.burst>0) {
-            for(int j=0;j<18;j++) {
-                box(x-3+j*13*DX[t.dir],y-3+j*13*DY[t.dir],6,6,RED);
+            // 三条预警与三发炮弹共用偏移量，水面可穿过，实体掩体处截断。
+            for(int lane=-1;lane<=1;lane++){
+                float side=lane*Game.SALVO_OFFSET;
+                for(int j=2;j<4*W;j++){
+                    float u=t.x+DX[t.dir]*j*.25f+DY[t.dir]*side;
+                    float v=t.y+DY[t.dir]*j*.25f+DX[t.dir]*side;
+                    if(!inside(Math.round(u),Math.round(v)))break;
+                    int tile=g.map.land[cell(u,v)];
+                    if(tile==BRICK||tile==STEEL||tile==CORE)break;
+                    int r=lane==0||t.burst<=10?3:2;
+                    box((u+.5f)*CELL-r,(v+.5f)*CELL-r,2*r,2*r,RED);
+                }
             }
         }
         c.save(); c.rotate(t.dir*90,x,y);

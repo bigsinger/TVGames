@@ -84,6 +84,7 @@ public final class Play extends Game {
         12,12,13,13,15,15,15,16,18,18,18,18,12,12,13,13,13,16,18,16,16,16,17,18,12,12,13,13,13,15,17,16,18,18,18,18},DIR={-1,-10,1,10};
     // 前 27 个编号保留给升级前的未完成对局。
     int tween,origin,destination,oldPlayer;
+    private transient boolean[] canReachGoal;
     int map,player,portal,pushes,steps,face=2;
     boolean[] boxes=new boolean[80];
     ArrayList<int[]> history=new ArrayList<>();
@@ -93,7 +94,7 @@ public final class Play extends Game {
         room(27+(mode==4?day.get(Calendar.DAY_OF_YEAR)%36:mode<=1?0:(mode-1)*12));
     }
     void room(int id){
-        map=id;portal=steps=pushes=tween=0;history.clear();
+        map=id;canReachGoal=null;portal=steps=pushes=tween=0;history.clear();
         for(int i=0;i<80;i++){
             boxes[i]=at(i)=='$';
             if(at(i)=='@')player=i;
@@ -103,8 +104,31 @@ public final class Play extends Game {
     }
     char at(int i){return MAPS[map].charAt(i);}
     boolean clear(int cell){return at(cell)!='#'&&!boxes[cell];}
+    // 由目标倒推空场可达格。只检查推箱站位和墙，冰面允许任意位置停下，
+    // 传送门也按地板处理。放宽规则后仍无路的格子才会被标为死格。
+    private boolean[] reachable(){
+        boolean[] possible=new boolean[boxes.length];
+        int[] queue=new int[boxes.length];
+        int size=0;
+        for(int i=0;i<boxes.length;i++)if(at(i)=='.'){
+            possible[i]=true;queue[size++]=i;
+        }
+        for(int j=0;j<size;j++)for(int d:DIR){
+            int cell=queue[j]-d;
+            if(at(cell)=='#'||possible[cell]||at(cell-d)=='#')continue;
+            possible[cell]=true;queue[size++]=cell;
+        }
+        return possible;
+    }
+    boolean blocked(int i){return boxes[i]||at(i)=='#';}
     boolean stuck(int i){
-        return at(i)!='.'&&(at(i-1)=='#'||at(i+1)=='#')&&(at(i-10)=='#'||at(i+10)=='#');
+        if(at(i)=='.')return false;
+        if(canReachGoal==null)canReachGoal=reachable();
+        if(!canReachGoal[i])return true;
+        // 墙与箱子构成的实心 2×2 里，往里推没有空间，往外推没有站位。
+        for(int dx=-1;dx<=1;dx+=2)for(int dy=-10;dy<=10;dy+=20)
+            if(blocked(i+dx)&&blocked(i+dy)&&blocked(i+dx+dy))return true;
+        return false;
     }
     void hud(){
         int ready=0,count=0;
@@ -135,9 +159,13 @@ public final class Play extends Game {
         }else fx(0);
         oldPlayer=player;origin=b;destination=to;tween=7;
         history.add(new int[]{player,b,to});player=x;steps++;hud();
-        if(b!=0&&stuck(to))msg("箱子卡在墙角  ·  按 OK 撤销");
         if(b==0)return;
-        for(int i=0;i<80;i++)if(boxes[i]&&at(i)!='.')return;
+        boolean complete=true;
+        for(int i=0;i<80;i++)if(boxes[i]&&at(i)!='.'){
+            if(stuck(i)){msg("箱子已卡死  ·  按 OK 撤销");return;}
+            complete=false;
+        }
+        if(!complete)return;
         score+=max(100,1500-steps*3-(pushes-TARGET[map])*50);
         if(level==(map<27?9:12)||mode==4){note="货物全部送达";end(true);}
         else{level++;room(map+1);msg("全部就位   ·   第 "+level+" 间");fx(8);}
@@ -145,7 +173,7 @@ public final class Play extends Game {
     public void touch(float x,float y,boolean first){
         if(!first||x<20||x>=780||y<16||y>=624)return;
         int cell=(int)((y-16)/76)*10+(int)((x-20)/76);
-        for(int k=0;k<4;k++)if(cell-player==DIR[k])key(k);
+        for(int k=0;k<4;k++)if(cell-player==DIR[k]){key(k);return;}
     }
     public void step(){if(tween>0)tween--;}
     void loader(P p,float x,float y,float scale){

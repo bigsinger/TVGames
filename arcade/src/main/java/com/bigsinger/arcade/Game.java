@@ -69,6 +69,9 @@ public abstract class Game implements Serializable {
     }
     public void msg(String s){note=s;notice=80;}
     public void fx(int s){sound=s;}
+    /** 可撤销的动作连同随机进度一起保存，重做时沿用同一序列。旧快照的零值表示未记录。 */
+    protected final int randomState(){return seed;}
+    protected final void restoreRandomState(int state){if(state!=0)seed=state;}
     public int rand(int max){
         seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
         return (seed&0x7fffffff)%max;

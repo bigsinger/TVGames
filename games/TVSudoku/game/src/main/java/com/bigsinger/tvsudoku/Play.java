@@ -6,7 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
-    @Override public String guide(){return "每行、每列、每个九宫都要填入 1 至 9，不能重复。\n选格按 OK 打开数字盘，选好再按 OK。用清空擦掉自填数字。";}
+    @Override public String guide(){return "每行、每列、每个九宫都要填入 1 至 9，不能重复。\n选格按 OK 打开数字盘，选好再按 OK。清空可擦掉自填数字，继续向下选取消则不改动。";}
     @Override public int instrument(){return WOOD;}
     private static final long serialVersionUID=1;
     public Play(){
@@ -54,7 +54,7 @@ public final class Play extends Game {
     }
     public void init(){repeat=true;keys="移动或选数字";setup();}
     void setup(){
-        puzzle=PUZZLES[mode*8+level-1];cursor=puzzle.indexOf('0');edits=0;
+        puzzle=PUZZLES[mode*8+level-1];cursor=puzzle.indexOf('0');edits=stamp=0;panel=false;
         for(int i=0;i<81;i++)grid[i]=puzzle.charAt(i)-48;hud();
     }
     void hud(){
@@ -62,23 +62,34 @@ public final class Play extends Game {
         for(int i=0;i<81;i++)if(grid[i]!=0){
             filled++;if((mask(grid,i)&(1<<grid[i]))==0)valid=false;
         }
-        status="剩余  "+(81-filled)+" 格";detail=valid?"暂无冲突":"检查红色数字";confirm=panel?"落笔":"选数字";
+        status="剩余  "+(81-filled)+" 格";detail=valid?"暂无冲突":"检查红色数字";confirm=panel?action():"选数字";
         if(valid&&filled==81){
             score+=max(100,1400-edits*4);
             if(level==8){note="八道题全部解开";end(true);}
             else{level++;setup();msg("进入第 "+level+" 题");fx(8);}
         }
     }
+    String action(){return pick==10?"取消":pick==9?"清空":"落笔";}
     void write(){
+        panel=false;
+        int value=pick==9?0:pick+1;
+        if(pick==10||grid[cursor]==value){fx(0);hud();return;}
         ink=cursor;stamp=15;
-        grid[cursor]=pick==9?0:pick+1;panel=false;edits++;
+        grid[cursor]=value;edits++;
         fx(pick!=9&&(mask(grid,cursor)&(1<<(pick+1)))==0?3:5);hud();
     }
     public void key(int k){
         if(panel){
             if(k==A){write();return;}
-            if(k==U||k==D)pick=pick==9?(k==U?7:1):pick+3*DY[k]<0||pick+3*DY[k]>8?9:pick+3*DY[k];
-            else if(pick!=9)pick=(pick+DX[k]+9)%9;
+            if(k==U||k==D){
+                if(pick==10)pick=k==U?9:1;
+                else if(pick==9)pick=k==U?7:10;
+                else{
+                    pick+=3*DY[k];
+                    if(pick<0||pick>8)pick=9;
+                }
+            }else if(pick<9)pick=(pick+DX[k]+9)%9;
+            confirm=action();
         }else if(k==A){
             if(puzzle.charAt(cursor)!='0'){msg("题面数字不可修改");return;}
             panel=true;pick=max(0,grid[cursor]-1);hud();
@@ -88,9 +99,9 @@ public final class Play extends Game {
     public void touch(float x,float y,boolean first){
         if(!first)return;
         if(x>=20&&x<587&&y>=36&&y<603){
-            cursor=(int)(y-36)/63*9+(int)(x-20)/63;panel=false;key(A);
-        }else if(panel&&x>=606&&x<786&&y>=220&&y<460){
-            pick=min(9,(int)(y-220)/60*3+(int)(x-606)/60);write();
+            cursor=(int)(y-36)/63*9+(int)(x-20)/63;panel=false;confirm="选数字";key(A);
+        }else if(panel&&x>=606&&x<786&&y>=220&&y<520){
+            pick=y>=460?10:min(9,(int)(y-220)/60*3+(int)(x-606)/60);write();
         }
     }
     public void step(){if(stamp>0)stamp--;}
@@ -105,14 +116,16 @@ public final class Play extends Game {
             if(n!=0)p.text(""+n,x+31,y+31,33+(i==ink?7*sinf(stamp*.20944f):0),i==cursor&&color!=F?INK:color);
         }
         for(int k=1;k<=2;k++){p.rect(20+k*189-2,36,4,567,B);p.rect(20,36+k*189-2,567,4,B);}
-        p.text("第 "+level+" / 8 题",696,105,24,W);p.text("候选数字",696,179,21,B);
-        for(int j=0;j<10;j++){
-            int x=606+j%3*60,y=220+j/3*60,w=j==9?174:54;
+        int options=mask(grid,cursor),count=Integer.bitCount(options);
+        p.text("第 "+level+" / 8 题",696,105,24,W);
+        p.text(puzzle.charAt(cursor)!='0'?"固定数字":count==0?"无可填数字":"候选  "+count+" 个",696,179,21,count==0?F:B);
+        for(int j=0;j<11;j++){
+            int x=606+(j>=9?0:j%3*60),y=220+(j>=9?j-6:j/3)*60,w=j>=9?174:54;
             boolean on=panel&&pick==j;
             p.tile(x,y,w,50,on?Y:INK,8);
-            p.text(j==9?"清空":""+(j+1),x+w/2,y+25,23,on?INK:j==9||(mask(grid,cursor)&(2<<j))!=0?W:0x3a506b);
+            p.text(j==10?"取消":j==9?"清空":""+(j+1),x+w/2,y+25,23,on?INK:j>=9||(options&(2<<j))!=0?W:0x3a506b);
         }
-        p.text("青色为自填",696,516,20,M);
+        p.text(panel&&pick<9&&(options&(2<<pick))==0?"与已有数冲突":"青色为自填",696,558,20,panel&&pick<9&&(options&(2<<pick))==0?F:M);
     }
     public void cover(P p){
         p.grad(0x174674,0x118071);p.push(345,210,1,-10);

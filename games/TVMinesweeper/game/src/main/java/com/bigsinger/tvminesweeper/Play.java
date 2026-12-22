@@ -34,6 +34,7 @@ public final class Play extends Game {
         mine=new GameEngine(GameEngine.Difficulty.values()[difficulty],new Random(seed));
         x=mine.getCols()/2;y=mine.getRows()/2;
         if(mode==2||mode==3||mode==1)mine.openCell(y,x);
+        opened=mine.getOpenedCount();
         saved=mine.serialize();level=difficulty+1;hud();
     }
     void restore(){
@@ -47,18 +48,31 @@ public final class Play extends Game {
                 if(flags.getCell(j,i).isFlagged())mine.toggleFlag(j,i);
         }
     }
+    @Override public void restored(){restore();opened=mine.getOpenedCount();hud();}
     public void resetInput(){pending=0;}
     void hud(){
         if(choosing){status="选择难度";detail=NAMES[difficulty];confirm="确认难度";return;}
-        status="余雷 "+(mine.getMineCount()-mine.getFlagCount());
+        status=mode==4?"营救 "+min(50,opened)+" / 50":"余雷 "+(mine.getMineCount()-mine.getFlagCount());
         detail=mode==4?"倒计时 "+clock(5459-elapsed):"已翻开 "+mine.getOpenedCount();
         confirm=submit==1?"确认提交":"插旗 / 翻开";
     }
     void act(boolean open){
+        Cell target=mine.getCell(y,x);
         if(open){
-            if(mine.getCell(y,x).isOpened())mine.chord(y,x);
-            else mine.openCell(y,x);
-        }else mine.toggleFlag(y,x);
+            if(target.isFlagged()){msg("先单击取消旗帜，再双击翻开");return;}
+            if(target.isOpened()){
+                int flags=around(y,x,true),number=target.getAdjacentMines();
+                if(number==0||around(y,x,false)==0){msg("周围没有可展开的格子");return;}
+                if(flags!=number){msg("周围有 "+flags+" 面旗，需 "+number+" 面才能展开");return;}
+                mine.chord(y,x);
+            }else mine.openCell(y,x);
+        }else if(!mine.toggleFlag(y,x)){
+            if(mode==1&&mine.getFlagCount()==mine.getMineCount()){
+                submit=1;msg("OK 提交标记   ·   移动可取消");hud();
+            }else msg(target.isOpened()?"双击数字可展开周围格子":"旗帜已用完，先取消一面旗");
+            return;
+        }
+        notice=0;
         fx(mine.getOpenedCount()>opened?5:0);
         opened=mine.getOpenedCount();score=opened*(difficulty+1)*10;
         saved=mine.serialize();hud();
@@ -76,17 +90,35 @@ public final class Play extends Game {
         }
         score+=1500;note="标记全部正确";end(true);
     }
-    String hint(){
-        for(int j=max(0,y-1);j<=min(mine.getRows()-1,y+1);j++)for(int i=max(0,x-1);i<=min(mine.getCols()-1,x+1);i++){
-            Cell c=mine.getCell(j,i);if(!c.isOpened()||mine.getCell(y,x).isOpened()||mine.getCell(y,x).isFlagged())continue;
-            int f=0,h=0;
-            for(int r=j-1;r<=j+1;r++)for(int b=i-1;b<=i+1;b++){
-                Cell n=mine.getCell(r,b);if(n==null||n.isOpened())continue;
-                if(n.isFlagged())f++;else h++;
-            }
-            if(c.getAdjacentMines()==f)return "旗对则此格安全";
-            if(c.getAdjacentMines()==f+h)return "旗对则此格有雷";
+    // 只使用公开格子。旗帜是玩家的假设，互相冲突时不能先返回“安全”。
+    int around(int row,int col,boolean flags){
+        int n=0;
+        for(int j=row-1;j<=row+1;j++)for(int i=col-1;i<=col+1;i++){
+            Cell c=mine.getCell(j,i);
+            if(c!=null&&!c.isOpened()&&c.isFlagged()==flags)n++;
         }
+        return n;
+    }
+    String hint(){
+        Cell here=mine.getCell(y,x);
+        if(here.isOpened()){
+            int n=here.getAdjacentMines(),f=around(y,x,true);
+            if(f>n)return "周围旗帜过多";
+            if(around(y,x,false)==0)return "周围已标完";
+            return n==f?"核对旗后双击展开":"数字 "+n+" · 已标 "+f;
+        }
+        if(here.isFlagged())return "单击可撤旗";
+        int proof=0;
+        for(int j=max(0,y-1);j<=min(mine.getRows()-1,y+1);j++)for(int i=max(0,x-1);i<=min(mine.getCols()-1,x+1);i++){
+            Cell c=mine.getCell(j,i);if(!c.isOpened())continue;
+            int left=c.getAdjacentMines()-around(j,i,true),hidden=around(j,i,false);
+            if(left<0||left>hidden)return "标记矛盾，请查旗";
+            if(left==0)proof|=1;
+            if(left==hidden)proof|=2;
+        }
+        if(proof==3)return "标记矛盾，请查旗";
+        if(proof==1)return "旗对则此格安全";
+        if(proof==2)return "旗对则此格有雷";
         return "观察相邻数字";
     }
     public String visibleState(){return "cursor="+x+","+y+" opened="+opened;}
@@ -119,7 +151,7 @@ public final class Play extends Game {
     public void touch(float u,float v,boolean first){
         restore();if(!first)return;
         if(choosing){
-            if(u>=190&&u<=610&&v>=133&&v<533){difficulty=(int)(v-133)/80;key(A);}
+            if(u>=190&&u<610&&v>=133&&v<533&&(v-133)%80<65){difficulty=(int)(v-133)/80;key(A);}
             return;
         }
         if(u<left()||v<top())return;
@@ -166,7 +198,7 @@ public final class Play extends Game {
         p.text(NAMES[difficulty],100,122,24,W);p.text((y+1)+" 行 "+(x+1)+" 列",100,175,19,M);
         for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)cell(p,y+j,x+i,74+52*i,266+52*j,52);
         p.text("局部放大",100,400,18,SOFT);
-        p.word(mode==3?hint():mode==2?"每日 "+day:mode==1?"旗齐后确认":"双击展开",100,472,20,Y,157,0);
+        p.word(mode==3?hint():mode==4?"余雷 "+(mine.getMineCount()-mine.getFlagCount()):mode==2?"每日 "+day:mode==1?"旗齐后确认":"双击展开",100,472,20,Y,157,0);
         p.word("用时 "+clock(elapsed),100,517,19,W,157,0);
         for(int j=0;j<mine.getRows();j++)for(int i=0;i<mine.getCols();i++)cell(p,j,i,left()+i*s,top()+j*s,s);
     }

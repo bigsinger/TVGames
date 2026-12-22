@@ -6,7 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
-    @Override public String guide(){return "选一辆车，沿车身方向逐格移动，再按 OK 松开。\n给红车让出通路，把它开到出口。空地按 OK 撤销。";}
+    @Override public String guide(){return "选一辆车，沿车身方向逐格移动，再按 OK 松开。\n青色箭头指向能挪入的空位。红车开到出口过关。空地按 OK 撤销。";}
     @Override public int instrument(){return WOOD;}
     private static final long serialVersionUID=1;
     public Play(){
@@ -55,10 +55,14 @@ public final class Play extends Game {
         for(int i=0;i<car.length;i++)for(int j=0;j<len[i];j++)if(car[i]+axis[i]*j==z)return i;
         return -1;
     }
-    void slide(int i,int d){
+    // 提示与实际移动共用车身两端的边界、占位判定。
+    int destination(int i,int d){
         int edge=car[i]+(d<0?0:axis[i]*(len[i]-1));
         int z=next(edge,(d<0?0:2)+(axis[i]==1?0:1));
-        if(edge==z||at(z)>=0){fx(2);return;}
+        return z==edge||at(z)>=0?-1:z;
+    }
+    void slide(int i,int d){
+        if(destination(i,d)<0){fx(2);return;}
         drift=-d;tween=9;rolling=i;
         car[i]+=d*axis[i];cur=car[i];trail+=(char)(i*2+(d>0?1:0));fx(5);
         if(car[0]==16){score+=max(100,1000-20*(trail.length()-BEST[stage]));delay=55;fx(8);}
@@ -80,7 +84,8 @@ public final class Play extends Game {
     }
     public void touch(float u,float v,boolean first){
         if(!first||delay>0)return;
-        if(v>=578){undo();return;}int z=hit(u,v);if(z<0)return;
+        if(u>=133&&u<667&&v>=578&&v<627){undo();return;}
+        int z=hit(u,v);if(z<0)return;
         if(pick>=0&&(axis[pick]==1?z/6==car[pick]/6:z%6==car[pick]%6)&&at(z)!=pick)
             slide(pick,z<car[pick]?-1:1);
         else{cur=z;pick=at(z)==pick?-1:at(z);}
@@ -110,6 +115,13 @@ public final class Play extends Game {
             p.push(x(a)+(axis[i]==1?-38+shift:0)+(i==0&&delay>0?(55-delay)*3:0),y(a)+(axis[i]==6?-38+shift:0),1,axis[i]==1?0:90);
             if(i==pick)p.box(-5,-42,len[i]*88-2,84,M,14);
             vehicle(p,i==0?F:COLORS[1+i%6],len[i]);p.pop();
+        }
+        if(pick>=0&&delay==0&&tween==0)for(int d=-1;d<=1;d+=2){
+            int z=destination(pick,d);if(z<0)continue;
+            p.push(x(z),y(z),1,(axis[pick]==1?0:90)+(d<0?180:0));
+            p.ring(0,0,25,3,M,INK);
+            p.line(-12,0,9,0,5,M);p.poly(M,15,0,1,-11,1,11);
+            p.pop();
         }
         p.box(133,578,534,49,INK,14);p.text("空位按 OK 或点这里撤销    ·    "+level+" / 5",400,602,21,Y);
     }

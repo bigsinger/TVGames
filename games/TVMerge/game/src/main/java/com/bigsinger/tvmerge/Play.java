@@ -16,7 +16,7 @@ public final class Play extends Game {
 
     int n,goal,steps,fresh=-1,bloom;
     int[] cells,previous;
-    int oldScore,anim,queued,cursor,origin,blocked;
+    int oldScore,anim,queued,cursor,origin,blocked,oldRandom;
     boolean selected,single;
     transient float sx,sy;
     transient boolean tracking;
@@ -78,7 +78,7 @@ public final class Play extends Game {
     void move(int dir){
         int dest=neighbor(dir);
         if(!available(dest)){blocked=12;fx(3);return;}
-        previous=cells.clone();oldScore=score;origin=cursor;steps++;
+        previous=cells.clone();oldScore=score;oldRandom=randomState();origin=cursor;steps++;
         int v=cells[origin];
         boolean merged=cells[dest]!=0;
         cells[origin]=0;cells[dest]+=v;cursor=dest;
@@ -96,6 +96,11 @@ public final class Play extends Game {
         hud();
         if(result!=0)anim=bloom=0;
     }
+    int partners(){
+        int n=0;
+        for(int i=0;i<cells.length;i++)if(i!=cursor&&cells[i]==cells[cursor])n++;
+        return n;
+    }
     boolean legal(){
         for(int i=0;i<cells.length;i++)if(cells[i]==0||i%n!=0&&cells[i]==cells[i-1]||i>=n&&cells[i]==cells[i-n])return true;
         return false;
@@ -111,7 +116,10 @@ public final class Play extends Game {
     void undo(){
         if(previous==null||result!=0)return;
         cells=previous;previous=null;score=oldScore;steps=max(0,steps-1);cursor=origin;
-        ensureMatch();
+        // 新局复原补牌前的随机序列。旧版没有快照，沿用原有的补搭档逻辑。
+        if(oldRandom!=0)restoreRandomState(oldRandom);
+        else ensureMatch();
+        oldRandom=0;
         anim=bloom=queued=blocked=0;selected=false;fresh=-1;fx(5);hud();
     }
     public void key(int k){
@@ -179,11 +187,12 @@ public final class Play extends Game {
         stars(p);float s=508f/n;
         p.box(137,57,526,526,INK,18);
         int tint=blocked>0?F:selected?M:Y;
-        p.text(blocked>0?"这里不能移动":selected?"已选 "+cells[cursor]+"   ·   方向键移动一格":
+        p.text(blocked>0?"这里不能移动":selected?"已选 "+cells[cursor]+"   ·   同数搭档 "+partners()+" 个":
                 "移动光标   ·   OK 选中数字",400,30,23,tint);
         for(int i=0;i<cells.length;i++){
             float x=149+i%n*s,y=69+i/n*s;
             if(i==cursor)p.box(x-4,y-4,s+1,s+1,tint,14);
+            else if(selected&&anim==0&&cells[i]==cells[cursor])p.box(x-3,y-3,s-1,s-1,G,13);
             square(p,x,y,s-7,0);
             int v=anim>0?previous[i]:cells[i];
             if(v!=0&&(anim==0||i!=origin)){
@@ -201,7 +210,7 @@ public final class Play extends Game {
             for(int d=0;d<4;d++)if(available(neighbor(d))){
                 float x=cx+DX[d]*s*.47f,y=cy+DY[d]*s*.47f;
                 p.push(x,y,1,d*90);p.dot(0,0,14,INK);
-                p.poly(M,-9,0,5,-8,5,8);p.pop();
+                p.poly(cells[neighbor(d)]==0?M:G,-9,0,5,-8,5,8);p.pop();
             }
         }else{
             p.dot(cx-s*.33f,cy-s*.33f,10,INK);

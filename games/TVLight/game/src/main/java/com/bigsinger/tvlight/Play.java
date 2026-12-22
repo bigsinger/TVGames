@@ -6,13 +6,13 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
-    @Override public String guide(){return "选中镜片后旋转它，让光束抵达对应颜色的终点。\n先从终点倒推最后一面镜子，再连接光源。";}
+    @Override public String guide(){return "选中镜片后旋转它，让光束抵达对应颜色的终点。\n镜片下的彩点标出途经的光束。先想清翻转会影响哪几路。";}
     @Override public int instrument(){return GLASS;}
     private static final long serialVersionUID=1;
     public Play(){
         super("光路反射","极光实验室",M,
               new String[]{"晨光入门","双星交错","三原色"},
-              new String[]{"接通一道光，完成五关","同时点亮两个接收环","同时点亮三个同色光环"});
+              new String[]{"接通一道光，完成五关","同时点亮两个接收环","三束光分别接通对应颜色的光环"});
     }
 
     static final String[] SET={
@@ -55,7 +55,10 @@ public final class Play extends Game {
         for(int i=0;i<7;i++)if(mirror[21+i]>0){cur=21+i;break;}
         hits=count();
     }
-    int trace(int j,P p){
+    // 仅用于绘制。一次追踪同时记录每面镜子影响的通道，不把提示写进存档。
+    transient int[] channels;
+    int trace(int j,P p){return trace(j,p,null);}
+    int trace(int j,P p,int[] paths){
         int v=ROW[j],u=0,k=R,x=104,y=98+74*v,c=BEAM[j];
         for(int h=0;h<200;h++){
             int xx=178+u*74,yy=98+v*74;
@@ -64,7 +67,11 @@ public final class Play extends Game {
                 float f=t%32/32f;p.dot(x+(xx-x)*f,y+(yy-y)*f,4,W);
             }
             if(u<0||v<0||v>=7||u>=7)return k*7+(k%2==0?v:u);
-            int m=mirror[v*7+u];if(m!=0)k^=m==1?1:3;
+            int cell=v*7+u,m=mirror[cell];
+            if(m!=0){
+                if(paths!=null)paths[cell]|=1<<j;
+                k^=m==1?1:3;
+            }
             x=xx;y=yy;u+=DX[k];v+=DY[k];
         }
         return -1;
@@ -96,10 +103,12 @@ public final class Play extends Game {
             p.box(x(i)-36,y(i)-36,72,72,i==cur?Y:0x324667,8);
             p.box(x(i)-31,y(i)-31,62,62,INK,7);p.dot(x(i),y(i),3,0x334560);
         }
+        if(channels==null)channels=new int[49];
+        Arrays.fill(channels,0);
         for(int j=0;j<=mode;j++){
             int a=TARGET[stage][j],k=a/7,w=178+74*(a%7),h=w-80;
             int x=k==R?696:w,y=k==R?h:k==U?24:616;
-            boolean lit=trace(j,p)==a;
+            boolean lit=trace(j,p,channels)==a;
             p.bead(104,98+ROW[j]*74,21,BEAM[j]);
             p.ring(x,y,21,6,BEAM[j],lit?W:INK);if(lit)p.star(x,y,13,BEAM[j]);
         }
@@ -108,6 +117,8 @@ public final class Play extends Game {
             p.push(x(i),y(i),1,-90*v*v*(3-2*v));
             glass(p,0,0,mirror[i]==1?1:-1);p.pop();
             if(v>0)p.star(x(i)+21,y(i)-20,14*sinf(v*3.14f),Y);
+            for(int j=0;j<=mode;j++)if((channels[i]&(1<<j))!=0)
+                p.ring(x(i)+(j*2-mode)*7,y(i)+24,7,2,INK,BEAM[j]);
         }
     }
     public void cover(P p){

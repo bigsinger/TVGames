@@ -19,17 +19,43 @@ public final class Play extends Game {
     int[] tiles,proof;
     ArrayList<int[]> log=new ArrayList<>();
     public void init(){n=3+mode;repeat=false;keys="箭头移动空格";confirm="撤销";layout();}
+    // 反向随机游走可能绕圈。用所有木牌到目标格的距离和作为最少步数的下界。
+    int distance(){
+        int d=0;
+        for(int i=0;i<tiles.length;i++)if(tiles[i]!=0){
+            int target=tiles[i]-1;
+            d+=abs(i%n-target%n)+abs(i/n-target/n);
+        }
+        return d;
+    }
+    int floorSteps(){return n==3&&level==1?3:6+2*(n-3)+4*(level-1);}
     void layout(){
+        int best=-1,bestBlank=0;
+        int[] bestTiles=null,bestProof=null;
+        for(int attempt=0;attempt<32;attempt++){
+            shuffle();
+            int d=distance();
+            if(d>best){best=d;bestTiles=tiles;bestProof=proof;bestBlank=blank;}
+            if(best>=floorSteps())break;
+        }
+        tiles=bestTiles;proof=bestProof;blank=bestBlank;motion=0;hud();
+    }
+    void shuffle(){
         tiles=new int[n*n];log.clear();steps=motion=0;
         for(int i=0;i<n*n-1;i++)tiles[i]=i+1;
         blank=n*n-1;proof=new int[n==3&&level==1?3:(n-2)*10+level*6];
         int last=-4;
         for(int i=0;i<proof.length;i++){
-            int k=proof.length==3?new int[]{L,U,L}[i]:rand(4);
-            while(!can(k)||last==(k+2)%4)k=(k+1)%4;
+            int k=-1;
+            if(proof.length==3)k=new int[]{L,U,L}[i];
+            else{
+                int choices=0;
+                for(int d=0;d<4;d++)
+                    if(can(d)&&last!=(d+2)%4&&rand(++choices)==0)k=d;
+            }
             move(k);last=k;proof[proof.length-i-1]=(k+2)%4;
         }
-        motion=0;if(correct()==n*n-1)layout();hud();
+
     }
     boolean can(int k){
         int x=blank%n+DX[k],y=blank/n+DY[k];
@@ -63,6 +89,14 @@ public final class Play extends Game {
         if(!first||x<27||x>=563||y<52||y>=588)return;
         int tile=(int)((x-27)*n/536)+n*(int)((y-52)*n/536);
         for(int k=0;k<4;k++)if(can(k)&&tile==blank+DX[k]+n*DY[k]){key(k);return;}
+    }
+    String firstLesson(){
+        if(n!=3||level!=1||proof==null||proof.length!=3||solved>0)return "";
+        for(int i=0;i<log.size();i++)
+            if(i>=proof.length||log.get(i)[0]!=(proof[i]+2)%4)return "OK 可撤销";
+        if(log.size()==proof.length)return "";
+        int k=proof[log.size()];
+        return "试试向"+(k==D?"下":"右")+"移";
     }
     void wood(P p){
         p.grad(0x49293a,0x211c2d);
@@ -98,6 +132,8 @@ public final class Play extends Game {
             if(i<n*n-1)p.text(""+(i+1),x+r*.46f,y+r*.46f,r*.53f,INK);
         }
         p.text("右下角留空",691,389,21,W);
+        String hint=firstLesson();
+        p.word(hint.isEmpty()?"距离和  "+distance():hint,691,429,22,G,182,0);
         p.text("方向键移空格",691,466,23,Y);
         p.text("点相邻木牌",691,507,21,W);
         p.text("绿点表示归位",691,548,21,M);

@@ -16,6 +16,7 @@ public final class Play extends Game {
     }
 
     static final float GAP=39;
+    static final int COMBO_WINDOW=245;
     final int[] balls=new int[72];
     final float[] pathX=new float[901],pathY=new float[901],s=new float[901];
     float lead,limit;
@@ -77,12 +78,19 @@ public final class Play extends Game {
             flight=15;ammo--;fx(1);
         }else fx(0);
     }
+    float slideWeight(){
+        float f=slide/13f;
+        return f*f*(3-2*f);
+    }
+    float current(float target,float from,float weight){return target+(from-target)*weight;}
     public void touch(float x,float y,boolean first){
         if(!first||flight!=0)return;
         if(dist(x,y,400,395)<42){key(D);return;}
-        int best=-1;float d=58;
+        int best=-1;float d=58,f=slideWeight();
+        // 收拢时选择手指下的那颗珠，与画面用同一段插值。
         for(int i=0;i<n;i++){
-            int j=pos(i);float r=dist(x,y,pathX[j],pathY[j]);
+            int j=pos(i);
+            float r=dist(x,y,current(pathX[j],fromX[i],f),current(pathY[j],fromY[i],f));
             if(r<d){best=i;d=r;}
         }
         if(best<0){if(dist(x,y,400,294)<72)key(A);return;}
@@ -121,7 +129,7 @@ public final class Play extends Game {
         }
         aim=Math.max(0,Math.min(n-1,k));
         if(chain>0){
-            streak=t-lastPop<=245?streak+1:1;lastPop=t;
+            streak=t-lastPop<=COMBO_WINDOW?streak+1:1;lastPop=t;
             if(streak>=3||chain>=2){
                 freeze=165;streak=0;score+=220;
                 if(mode==1){ammo+=2;msg("星光补给  +2 发");}
@@ -140,6 +148,7 @@ public final class Play extends Game {
         }
     }
     public void step(){
+        if(streak>0&&t-lastPop>COMBO_WINDOW)streak=0;
         if(blink>0&&--blink==29&&chain>1)fx(8);
         if(slide>0&&--slide==0&&pending){pending=false;key(A);}
         if(freeze>0)freeze--;
@@ -181,10 +190,10 @@ public final class Play extends Game {
         for(int j=0;j<21;j++){
             float u=j/21f;p.dot(400+(a-400)*u,300+(b-300)*u,2.4f,W);
         }
+        float f=slideWeight();
         for(int i=0;i<n;i++){
             int j=pos(i);
-            float f=slide/13f;f=f*f*(3-2*f);
-            float u=pathX[j]+(fromX[i]-pathX[j])*f,v=pathY[j]+(fromY[i]-pathY[j])*f;
+            float u=current(pathX[j],fromX[i],f),v=current(pathY[j],fromY[i],f);
             if(i==aim)p.dot(u,v,25+2*sinf(t*.15f),W);
             gem(p,u,v,18,balls[i]);
         }
@@ -213,7 +222,11 @@ public final class Play extends Game {
             }
         }
         for(int i=0;i<3;i++)p.dot(380+20*i,187,6,i<streak?Y:0x66718c);
-        p.text(freeze>0&&mode!=1?"冰封 "+clock(freeze):"↓ 交换备用珠",400,450,19,W);
+        if(streak>0){
+            p.box(349,199,102,5,INK,2);
+            p.rect(350,200,100f*max(0,COMBO_WINDOW-(t-lastPop))/COMBO_WINDOW,3,Y);
+        }
+        p.text(pending?"下一发已就绪":freeze>0&&mode!=1?"冰封 "+clock(freeze):"↓ 交换备用珠",400,450,19,pending?Y:W);
     }
     public void cover(P p){
         sky(p);

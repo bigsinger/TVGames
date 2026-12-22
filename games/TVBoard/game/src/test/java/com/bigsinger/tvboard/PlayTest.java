@@ -98,4 +98,31 @@ public class PlayTest {
         }
         assertTrue(found);
     }
+
+    @Test public void passRequiresConfirmationAndGapsDoNotChooseDifficulty(){
+        Play p=new Play();p.start(4,4);p.touch(321,217,true);assertTrue(p.choosing);
+        p.key(Game.A);p.touch(740,78,true);assertTrue(p.passFocus);assertEquals(0,p.passes);
+        p.key(Game.D);assertFalse(p.passFocus);
+        p.touch(740,78,true);p.touch(740,78,true);assertEquals(1,p.passes);assertEquals(2,p.turn);
+    }
+    @Test public void flightCycleSkipsFinishedAndGrounded(){
+        Play p=new Play();p.start(5,11);p.key(Game.A);
+        p.roll=3;p.board[0]=5;p.board[1]=56;p.board[3]=11;
+        p.key(Game.R);assertEquals(3,p.cursor);
+        p.key(Game.L);assertEquals(0,p.cursor);
+    }
+    @Test public void othelloCyclesAllMovesInBothOrders(){
+        Play p=new Play();p.start(1,7);p.key(Game.A);
+        for(int k:new int[]{Game.D,Game.R}){
+            boolean[] seen=new boolean[64];
+            for(int j=0;j<4;j++){p.key(k);assertTrue(p.flips(p.cursor,1,false)>0);
+                assertFalse(seen[p.cursor]);seen[p.cursor]=true;}
+            assertEquals(19,p.cursor);
+        }
+    }
+    @Test public void fiveTakesImmediateWinBeforeBlocking(){
+        Play p=new Play();p.start(2,9);p.key(Game.A);
+        for(int i=0;i<4;i++){p.board[i]=2;p.board[13+i]=1;}
+        for(p.difficulty=0;p.difficulty<5;p.difficulty++)assertEquals(4,p.five());
+    }
 }

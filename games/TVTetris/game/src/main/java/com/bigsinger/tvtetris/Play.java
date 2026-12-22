@@ -98,7 +98,7 @@ public final class Play extends Game {
         else{note="堆叠到顶";end(false);}
     }
     void swap(){
-        if(swapped){holdGlow=15;return;}
+        if(swapped){holdGlow=15;if(!localPair())msg("每块只能暂存一次，落地后可再用");return;}
         int next=reserve;reserve=type+1;
         if(next==0)spawn();
         else{type=next-1;enter();}
@@ -106,6 +106,7 @@ public final class Play extends Game {
         hud();
     }
     void puzzle(){
+        downAt=-100;rotated=false;
         Arrays.fill(board,0);type=level-1;targetX=level%6;targetRot=(level*3)%4;
         int top=20,bot=0;
         for(int[] q:shape(type,targetRot)){top=min(top,q[1]);bot=max(bot,q[1]);}
@@ -134,6 +135,20 @@ public final class Play extends Game {
         return true;
     }
     int ghost(){int v=y;while(fits(x,v+1,rotation))v++;return v;}
+    // 只检查落点覆盖的行，预告不改写棋盘，也不代替落地后的实际消行。
+    int previewRows(int dest){
+        int rows=0;
+        int[][] cells=shape(type,rotation);
+        for(int[] q:cells){
+            int row=dest+q[1],bit=1<<row;
+            if((rows&bit)!=0)continue;
+            int mask=0;
+            for(int[] block:cells)if(dest+block[1]==row)mask|=1<<(x+block[0]);
+            for(int c=0;c<10;c++)if(board[10*row+c]!=0)mask|=1<<c;
+            if(mask==1023)rows|=bit;
+        }
+        return rows;
+    }
     public void resetInput(){
         downAt=-100;rivalRepeat=0;
         if(rival!=null)rival.resetInput();
@@ -180,11 +195,13 @@ public final class Play extends Game {
     public void touch(float a,float b,boolean first){
         if(!first||out||result!=0)return;
         if(localPair()){
-            if(a>=285&&a<515){if(b>=340&&b<=505)key(A);return;}
-            if(b>=553)hard();else if(b>=66)key(U);
-        }else if(a>12&&a<220&&b>=435&&b<580)hard();
-        else if(!pauseOnOk()&&a>12&&a<220&&b>=260&&b<435)key(A);
-        else if(a>210&&a<590)key(U);
+            int left=rightSide?527:17,panel=rightSide?455:345;
+            if(abs(a-panel)<54&&b>=340&&b<484){key(A);return;}
+            if(a<left-8||a>=left+264)return;
+            if(b>=586&&b<636)hard();else if(b>=70&&b<586)key(U);
+        }else if(a>=16&&a<216&&b>=456&&b<546)hard();
+        else if(!pauseOnOk()&&a>=16&&a<216&&b>=264&&b<427)key(A);
+        else if(a>=228&&a<572&&b>=0&&b<640)key(U);
     }
     @Override public void secondTouch(float u,float v,boolean first){
         if(rival!=null){rival.touch(u,v,first);rivalSound();}
@@ -344,6 +361,13 @@ public final class Play extends Game {
         }
         if(!out){
             int gy=ghost();
+            if(mode==CHILL||mode==4||mode==TARGET){
+                int rows=previewRows(gy);
+                for(int row=0;row<20;row++)if((rows&(1<<row))!=0){
+                    int cy=25+row*31;
+                    p.box(236,cy-11,7,22,M,3);p.box(557,cy-11,7,22,M,3);
+                }
+            }
             for(int[] q:shape(type,rotation)){
                 int u=245+(x+q[0])*31,v=10+(gy+q[1])*31;
                 p.box(u,v,30,30,TINT[type],5);p.box(u+2,v+2,26,26,INK,4);
@@ -450,7 +474,9 @@ public final class Play extends Game {
         if(mode==4){
             for(int[] q:shape(type,targetRot))cube(p,622+30*q[0],157+30*q[1],30,TINT[type]);
             p.text("填满所有缺口",682,332,21,Y);
+            p.text("绿条预告消行",682,372,18,M);
         }else{
+            if(mode==CHILL||mode==TARGET)p.text("绿条预告消行",682,386,18,M);
             smallPiece(p,queue[0],682,194,32);p.rect(610,258,145,2,0x314168);smallPiece(p,queue[1],682,328,26);
         }
         p.tile(26,466,180,70,edge,11);p.text("↓↓   直落",116,499,24,INK);

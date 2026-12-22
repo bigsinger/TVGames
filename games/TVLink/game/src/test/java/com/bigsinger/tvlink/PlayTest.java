@@ -53,4 +53,21 @@ public class PlayTest {
         for(int i=0;i<10;i++)g.b[i]=0;
         assertTrue(g.link(11,18));assertFalse(g.link(21,28));
     }
+
+    @Test public void preferDirectAndOneCornerPaths(){
+        Play p=new Play();
+        p.b[32]=p.b[35]=p.b[55]=1;
+        assertTrue(p.link(32,35));assertArrayEquals(new int[]{32,32,35,35},p.path);
+        assertTrue(p.link(32,55));assertArrayEquals(new int[]{32,52,52,55},p.path);
+    }
+    @Test public void idleHintRespectsSelectionAndFallsBackWithoutMovingTiles(){
+        Play p=new Play();p.start(0,19);Arrays.fill(p.b,0);
+        p.b[11]=p.b[12]=1;p.b[36]=p.b[56]=2;
+        p.cur=56;p.key(Game.A);
+        int[] board=p.b.clone();
+        for(int t=0;t<360;t++)p.tick();
+        assertEquals(56,p.h1);assertEquals(36,p.h2);
+        assertArrayEquals(board,p.b);assertEquals(56,p.pick);
+        p.b[36]=3;assertTrue(p.hint());assertEquals(11,p.h1);assertEquals(12,p.h2);
+    }
 }

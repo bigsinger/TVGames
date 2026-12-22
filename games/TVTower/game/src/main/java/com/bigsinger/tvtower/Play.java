@@ -70,13 +70,26 @@ public final class Play extends Game {
     int health(int i){return HEALTH[rank(i)]+(level-1)*(rank(i)==3?8:3);}
     int power(int i){return POWER[rank(i)]+(level-1)*2+(mode==2&&rank(i)==3?1:0)-level/6;}
     int armor(int i){return (level-1)*2+ARMOR[rank(i)];}
-    int cost(int i){
-        int damage=atk-armor(i);
+    int cost(int i){return cost(i,atk,def);}
+    int cost(int i,int attack,int defense){
+        int damage=attack-armor(i);
         if(damage<=0)return 9999;
         int hits=(health(i)-1)/damage;
         // 幻影在每轮反击时穿透部分防御，守卫先手一次。
-        int r=rank(i),injury=max(0,power(i)-(r==2?def*3/4:def));
+        int r=rank(i),injury=max(0,power(i)-(r==2?defense*3/4:defense));
         return (hits+(r==3?1:0))*injury;
+    }
+    // 试算只改变界面使用的数值。交战、购买与存档始终采用真实属性。
+    int previewLoss(int i){
+        if(!shopping||selection>=2)return cost(i);
+        return cost(i,atk+(selection==0?2:0),def+(selection==1?2:0));
+    }
+    int previewHp(){return shopping&&selection==2?min(240,hp+54):hp;}
+    String battleOutcome(int i){
+        int loss=cost(i);
+        if(loss==9999)return "攻击还差 "+(armor(i)+1-atk)+" 点";
+        if(loss>=hp)return loss>=240?"需要强化装备":"还差 "+(loss-hp+1)+" 生命";
+        return "战后生命 "+(hp-loss);
     }
     void hud(){
         status="生命  "+hp+" / 240";detail="攻击 "+atk+"   防御 "+def;
@@ -169,6 +182,7 @@ public final class Play extends Game {
         if(!first)return;
         if(shopping){
             if(x<590||y<230||y>=502){key(L);return;}
+            if(x<600||x>=783||(y-230)%68>=58)return;
             int slot=(int)((y-230)/68);
             if(selection==slot)key(A);else{selection=slot;hud();}
             return;
@@ -176,7 +190,7 @@ public final class Play extends Game {
         if(x<8||x>=580||y<34||y>=606)return;
         int i=(int)((x-8)/52)+11*(int)((y-34)/52);
         if(i==enemy){key(A);return;}
-        for(int j=0;j<4;j++)if(i-player==DIR[j])key(j);
+        for(int j=0;j<4;j++)if(i-player==DIR[j]){key(j);return;}
     }
     void hero(P p,float x,float y,float s){
         p.at(x,y,s);
@@ -197,7 +211,9 @@ public final class Play extends Game {
         char a=cells[i];
         if("gmhB".indexOf(a)>=0){
             foe(p,x,y-7+2*sinf(t*.08f+i),.72f+rank(i)*.05f,rank(i));
-            int loss=cost(i);p.text(loss==9999?"破防?":""+loss,x,y+17,15,loss>=hp?F:loss==0?M:Y);
+            int loss=previewLoss(i);
+            p.text(loss==9999?"破防?":""+loss,x,y+17,15,
+                    loss>=previewHp()?F:loss==0?M:loss<cost(i)?B:Y);
             if(i==enemy){p.line(x-21,y-22,x+21,y-22,3,Y);p.line(x-21,y+24,x+21,y+24,3,Y);}
         }
         if(a=='k'){p.ring(x-7,y-4,9,4,Y,INK);p.line(x,y,x+14,y+8,5,Y);p.rect(x+8,y+7,5,7,Y);}
@@ -254,14 +270,16 @@ public final class Play extends Game {
                 p.text(OFFERS[i],691,y+18,20,i==selection?INK:W);
                 p.text(i==3?"左键返回":(i==2?10:16+forge*2)+" 金",691,y+43,17,i==selection?INK:M);
             }
-            p.text("锻造后价格上升",691,544,19,SOFT);
+            p.text(selection<2?"地图显示强化后损耗":selection==2?"饮用后生命 "+previewHp():"锻造后价格上升",691,529,18,M);
+            p.text(selection==3?"按 OK 离开":selection==2&&hp==240?"生命已满":gold<price()?"还差 "+(price()-gold)+" 金":"兑换后余 "+(gold-price())+" 金",691,569,18,Y);
         }else if(enemy>=0){
             foe(p,690,268,1.8f,rank(enemy));
             p.text("生命 "+health(enemy),691,349,20,W);
             p.text("攻 "+power(enemy)+"    防 "+armor(enemy),691,389,19,SOFT);
             p.text(cost(enemy)==9999?"无法破防":"损耗 "+cost(enemy),691,449,24,cost(enemy)>=hp?F:M);
             p.text(rank(enemy)==2?"幻影穿透护甲":rank(enemy)==3?"守卫抢先反击":"我方先攻",691,492,18,Y);
-            p.text("转向可取消",691,543,19,SOFT);
+            p.text(battleOutcome(enemy),691,532,19,cost(enemy)>=hp?F:M);
+            p.text("转向可取消",691,573,18,SOFT);
         }else{
             String text=TALE[level-1];
             for(int i=0;i<text.length();i+=8)p.label(text.substring(i,min(text.length(),i+8)),610,247+i*4,20,W,164);

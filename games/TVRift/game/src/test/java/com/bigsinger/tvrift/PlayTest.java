@@ -233,4 +233,25 @@ public final class PlayTest {
        }
        return -1;
     }
+
+    @Test public void barrageUsesBothLanesAndHonorsBrakeThenTurn(){
+        Play g=game(2);g.attack=BARRAGE;g.clock=40;g.x=g.mark=440;
+        g.moving=true;g.face=1;
+        assertTrue(g.dodgeHint().contains("两次"));
+        g.key(L);assertTrue(g.dodgeHint().contains("移出"));
+        g.key(L);assertTrue(g.dodgeHint().contains("继续"));
+        g.x=364;assertTrue(g.dodgeHint().contains("刹停"));
+        g.key(R);assertTrue(g.dodgeHint().contains("已避开"));
+        g.x=g.secondMark();assertTrue(g.inStrike(g.x));assertFalse(g.dodgeHint().contains("已避开"));
+    }
+    @Test public void takeoffSignalsWorkInBothDirectionsAcrossAllZones(){
+        Play g=game(0);g.wait=0;
+        for(g.level=1;g.level<=8;g.level++)for(int i=0;i<g.map().length();i++){
+            if("_^=".indexOf(g.site(i))<0)continue;
+            for(int face:new int[]{-1,1}){
+                g.face=face;g.x=g.center(i)-face*135;assertTrue(g.terrainHint().contains("准备"));
+                g.x=g.center(i)-face*79;assertTrue(g.terrainHint().contains("现在跳"));
+            }
+        }
+    }
 }

@@ -44,6 +44,23 @@ public final class Play extends Game {
         if(first||touchDirection!=k+1)key(k);
         touchDirection=k+1;
     }
+    static final float TAIL=-8f;
+    int approaching(){
+        int nearest=-1;
+        for(int i=0;i<road.length;i++){
+            if(used[i]||road[i]<=TAIL)continue;
+            if(mode!=1&&road[i]+meters>(mode==0?3100:2000))continue;
+            if(nearest<0||road[i]<road[nearest])nearest=i;
+        }
+        return nearest;
+    }
+    String cue(int i){
+        int lane=tracks[i];
+        String where=mode==1?(lane<0?"内圈":lane>0?"外圈":"中圈")
+                :(lane<0?"左道":lane>0?"右道":"中道");
+        if(road[i]<=0)return where+(gold[i]?"星标并行":"并行  勿切入");
+        return where+(gold[i]?"星标":"来车")+"  "+(int)ceil(road[i])+" 米";
+    }
     float curve(){return mode==1?0:sinf(meters*.009f)*.7f+sinf(meters*.021f)*.3f;}
     public void step(){
         int input=held>=0?held:touchDirection-1;
@@ -68,9 +85,11 @@ public final class Play extends Game {
         status="车况 "+life+" / 3";detail=mode==1?"接应 "+meet+" / 6":mode==0?"余 "+clock(4800-running):"超越 "+seen;
         if(speed==0)return;
         meters+=speed;
-        for(int i=0;i<5;i++){
-            road[i]-=speed*(mode==1?.82f:1);
-            if(road[i]<10&&!used[i]&&road[i]>-8&&abs(pos-tracks[i])<(mode==1?.64f:.49f)){
+        // 碰撞会改变下一帧速度，本帧所有车辆先按同一段里程靠近。
+        float relative=speed*(mode==1?.82f:1);
+        for(int i=0;i<road.length;i++)road[i]-=relative;
+        for(int i=0;i<road.length;i++){
+            if(road[i]<10&&!used[i]&&road[i]>TAIL&&abs(pos-tracks[i])<(mode==1?.64f:.49f)){
                 used[i]=true;
                 if(gold[i]){score+=320;meet++;boost=66;fx(4);msg("接应成功  +320");}
                 else if(inv==0){
@@ -78,7 +97,7 @@ public final class Play extends Game {
                     if(--life==0){note="行驶 "+(int)meters+" 米";end(false);return;}
                 }
             }
-            if(!used[i]&&road[i]<-8&&!gold[i]){
+            if(!used[i]&&road[i]<=TAIL&&!gold[i]){
                 used[i]=true;
                 if(abs(pos-tracks[i])<.88f&&inv==0){
                     int award=75*min(4,++streak);score+=award;fx(2);msg("擦身超车 ×"+min(4,streak)+"  +"+award);
@@ -148,6 +167,8 @@ public final class Play extends Game {
         for(int i=0;i<18;i++)for(int j=0;j<2;j++)p.rect(391+j*9,54+i*8,9,8,(i+j)%2==0?W:INK);
         for(int i=0;i<5;i++)if(!used[i])marker(p,meters+road[i],tracks[i],gold[i]?Y:F,false,gold[i]);
         if(speed==0||inv%10<7)marker(p,meters,pos,M,true,false);
+        int i=approaching();
+        if(i>=0)p.text(cue(i),400,224,21,gold[i]?Y:W);
         p.text("接应星标车    "+meet+" / 6",400,262,28,Y);
         p.text((int)meters+"  米    ·    第 "+(1+(int)meters/600)+" 圈",400,313,23,W);
         p.text((int)(speed*142)+" km/h   ·   "+drive(),400,362,21,M);
@@ -180,15 +201,16 @@ public final class Play extends Game {
                 if(((int)(350*(1-q)/(1+q*4)+meters)/18)%2==0)p.line(u+d*w/3,y,v+d*s/3,y+8,1+q*7,W);
             }
         }
-        int nearest=-1;
+        int nearest=approaching();
         for(int i=0;i<5;i++){
             if(road[i]>260||road[i]<-17||used[i])continue;
             float q=65/(road[i]+80),x=mid(q)+tracks[i]*width(q)*.64f,y=208+432*q;
             p.at(x,y,.16f+q*.88f);car(p,gold[i]?Y:i%2==0?B:V);if(gold[i])p.star(0,-116,22,Y);p.pop();
-            if(road[i]>0&&(nearest<0||road[i]<road[nearest]))nearest=i;
         }
-        if(nearest>=0){
+        if(nearest>=0&&road[nearest]<=260){
             int x=400+tracks[nearest]*91;
+            p.box(286,129,228,38,INK,12);
+            p.text(cue(nearest),400,148,20,gold[nearest]?Y:W);
             if(gold[nearest])p.star(x,100,25,Y);else p.poly(F,x-18,89,x+18,89,x,114);
         }
         if(speed==0||inv%10<7){

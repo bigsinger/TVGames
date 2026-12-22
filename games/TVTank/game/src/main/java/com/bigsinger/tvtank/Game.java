@@ -16,6 +16,7 @@ final class Game implements Serializable {
     static final int SHOT=1, HIT=2, BOOM=3, BONUS=4, WIN=5, LOSE=6;
     static final int ACTIVE=0, CLEARED=1, LOST=2, TIME_UP=3;
     static final int SCOUT=1, FAST=2, HEAVY=3, RIVAL=4, TITAN=5, ALLY=6;
+    static final float SALVO_OFFSET=.78f;
     static final int TRACK=0, FLANK=1, EVADE=2, AIM=3, BREAK=4;
     static final int HUNTER=0, INTERCEPTOR=1, SENTINEL=2;
 
@@ -234,7 +235,8 @@ final class Game implements Serializable {
     }
 
     private int drive(Tank player,int direction,int slide) {
-        if (direction<0 && slide>0) { direction=player.dir; slide--; }
+        boolean gliding=direction<0 && slide>0;
+        if (gliding) { direction=player.dir; slide--; }
         else slide=0;
         if (direction<0) return 0;
         player.dir=direction;
@@ -247,7 +249,8 @@ final class Game implements Serializable {
             float x=player.x+(vertical?nudge:0), y=player.y+(vertical?0:nudge);
             if (free(player,x,y)) { player.x=x; player.y=y; }
         }
-        if (move(player,3.45f/60) && map.land[cell(player.x,player.y)]==ICE && slide==0) slide=9;
+        if(!move(player,3.45f/60))return 0;
+        if(!gliding && map.land[cell(player.x,player.y)]==ICE)slide=9;
         return slide;
     }
 
@@ -265,8 +268,8 @@ final class Game implements Serializable {
         shells.add(new Shell(t,0,ours?strength:1));
         if (t.kind==TITAN) {
             t.vent=48;
-            shells.add(new Shell(t,.78f,1));
-            shells.add(new Shell(t,-.78f,1));
+            shells.add(new Shell(t,SALVO_OFFSET,1));
+            shells.add(new Shell(t,-SALVO_OFFSET,1));
         }
         t.cooldown=ours ? 23-strength*4 : Math.max(62,116-4*Math.min(level,10))-speed*8+choose(36);
         if (t.kind==ALLY&&!second) t.cooldown=38+choose(14);
@@ -357,10 +360,13 @@ final class Game implements Serializable {
             spark(s.x,s.y);
             return true;
         }
-        for (int j=0;j<index;j++) {
+        // 冻结的敌弹不会主动进入碰撞检测。由运动中的友弹检查两种生成顺序。
+        int limit=freeze>0&&s.friendly?shells.size():index;
+        for (int j=0;j<limit;j++) {
             Shell other=shells.get(j);
             if (other.dir>=0 && other.friendly!=s.friendly && Math.abs(other.x-s.x)<.26f && Math.abs(other.y-s.y)<.26f) {
-                other.dir=-1;
+                if(j>index)shells.remove(j);
+                else other.dir=-1;
                 spark(s.x,s.y);
                 return true;
             }

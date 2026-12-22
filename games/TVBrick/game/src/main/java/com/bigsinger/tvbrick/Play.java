@@ -95,9 +95,13 @@ public final class Play extends Game {
             if(b.y>=563&&b.y<575&&b.w>0&&abs(b.x-bar)<width()/2+6){
                 float a=clip((b.x-bar)*2/width(),-1,1)*1.14f;
                 b.v=sinf(a);b.w=-cosf(a);b.y=562;combo=0;fx(2);
-                if(mode==3&&contacts--<=0){note="接球次数已用尽";end(false);return;}
+                if(mode==3){
+                    if(contacts<=0){note="接球次数已用尽";end(false);return;}
+                    if(--contacts==0)msg("最后一次反弹  ·  这球要清场");
+                }
             }
-            if(mode==4&&cool==0&&bounce(b,boss()-79,42,158,54)){
+            // 闪白只阻止重复扣血。核心与每颗球仍按实际位置发生碰撞。
+            if(mode==4&&bounce(b,boss()-79,42,158,54)&&cool==0){
                 score+=150;cool=5;fx(3);
                 if(--core==0){note="核心已击破";end(true);return;}
             }
@@ -114,6 +118,8 @@ public final class Play extends Game {
         if(held==L||held==R)move(bar+DX[held]*12);
         for(int i=balls.size()-1;i>=0&&result==0;i--){
             Ball b=balls.get(i);travel(b);
+            // 同一帧另一颗分裂球落板时，已清空的关卡不能再被判负。
+            if(mode!=4&&remaining==0)break;
             if(b.y>655){
                 balls.remove(i);
                 if(balls.isEmpty()){
@@ -122,11 +128,12 @@ public final class Play extends Game {
                 }
             }
         }
+        if(result!=0){hud();return;}
         for(int i=loot.size()-1;i>=0;i--){
             Ball b=loot.get(i);b.y+=b.w;
             if(b.y>642)loot.remove(i);
             else if(b.y>=560&&b.y<602&&abs(b.x-bar)<width()/2+12){
-                if(b.v==0)wide=610;
+                if(b.v==0){wide=610;move(bar);}
                 else if(balls.size()<5)balls.add(new Ball(bar,554,-.5f,-.866f));
                 loot.remove(i);score+=65;fx(4);
             }
@@ -139,6 +146,11 @@ public final class Play extends Game {
             else{level++;layout();msg("第 "+level+" 关   ·   OK 发球");fx(8);}
         }
         hud();
+    }
+    float previewX(float distance){
+        float x=bar+sinf(aim)*distance;
+        // 预览段比场地宽度短，至多遇到一次边墙。
+        return x<18?36-x:x>782?1564-x:x;
     }
     void grid(P p){
         p.grad(0x1a123e,0x092842);
@@ -168,7 +180,7 @@ public final class Play extends Game {
         for(Ball d:dust)p.rect(d.x,d.y,6,6,Y);
         paddle(p,bar,572,width());
         if(balls.isEmpty()){
-            for(int j=1;j<12;j++)p.dot(bar+sinf(aim)*18*j,556-cosf(aim)*18*j,3,B);
+            for(int j=1;j<12;j++)p.dot(previewX(18*j),556-cosf(aim)*18*j,3,B);
             p.bead(bar,556,10,W);
             p.text("上 / 下调角度   ·   OK 发球   ·   轻触场地瞄准发球",400,612,17,W);
         }

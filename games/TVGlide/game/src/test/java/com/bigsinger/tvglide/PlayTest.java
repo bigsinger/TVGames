@@ -6,6 +6,21 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlayTest {
+    @Test public void collectibleWindowMatchesMovingStarAndProtection(){
+        Play g=new Play();g.start(1,1);g.t=43;g.xx[0]=172;
+        g.y=g.center(0)+40;assertTrue(g.collectible(0));
+        g.guard=1;assertFalse(g.collectible(0));
+        g.guard=0;g.y=g.center(0)-42;assertFalse(g.aligned(0));
+        g.y=g.center(0);g.xx[0]=204;assertFalse(g.collectible(0));
+        g.xx[0]=172;g.got[0]=true;assertFalse(g.collectible(0));
+    }
+    @Test public void lastStarShowsTheCompletedQuotaInTheWinningFrame(){
+        Play g=new Play();g.start(0,19);g.flying=true;
+        g.stars=2;g.collected=5;g.level=2;g.xx[0]=174;g.tick();
+        assertEquals(1,g.result);assertEquals("星星 3 / 3",g.status);
+        assertEquals(6,g.collected);assertEquals(100,g.score);
+    }
+
     @Test public void resumeAndReplay() throws Exception {
         for(int m=0;m<new Play().modes.length;m++){
             Play p=new Play();p.start(m,19);

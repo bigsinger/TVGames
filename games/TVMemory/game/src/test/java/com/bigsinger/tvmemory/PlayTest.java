@@ -28,4 +28,26 @@ public class PlayTest {
         }
         assertEquals(1,p.result);assertEquals(12,p.pairs);
     }
+
+    @Test public void lastPairWinsEvenWhenFlipCrossesDeadline() throws Exception {
+        Play p=new Play();p.start(1,7);p.preview=0;p.t=5578;p.pairs=11;
+        for(int i=0;i<p.cards.length;i++){
+            if(p.cards[i]==0){p.cursor=i;p.key(Game.A);}
+            else p.done[i]=true;
+        }
+        p.tick();assertEquals(0,p.result);
+        p=(Play)Game.read(p.snapshot(),Play.class);
+        for(int f=0;f<19;f++)p.tick();
+        assertEquals(1,p.result);assertEquals("水果全部入篮",p.note);
+        assertEquals(12,p.pairs);assertEquals("配对 12 / 12",p.status);
+    }
+    @Test public void mismatchAnnouncesNextPlayerBeforeHandOff(){
+        Play p=new Play();p.start(2,12);p.preview=0;
+        p.key(Game.A);assertTrue(p.prompt().contains("另一张"));
+        while(p.cards[p.cursor]==p.cards[0])p.cursor++;
+        p.key(Game.A);assertTrue(p.prompt().contains("红方"));
+        for(int f=0;f<54;f++)p.tick();
+        assertEquals(0,p.turn);p.tick();assertEquals(1,p.turn);
+        assertTrue(p.prompt().contains("第一张"));
+    }
 }

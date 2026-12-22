@@ -6,6 +6,30 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlayTest {
+    @Test public void predictedWaterLandingLeavesTimeForTheNextJump(){
+        int green=0,unsafe=0;
+        for(int mode=0;mode<3;mode++)for(int r=1;r<8;r++){
+            Play g=new Play();g.start(mode,1);if(!g.water(r))continue;
+            for(int frame=0;frame<410;frame+=17)for(int x=20;x<=780;x+=19){
+                g.x=x;g.t=frame;g.row=r+1;g.jump=g.cool=0;
+                if(!g.landing(r)){
+                    if(g.safe(x,r)&&(x+8*g.speed(r)>780||x+8*g.speed(r)<20))unsafe++;
+                    continue;
+                }
+                green++;g.key(Game.U);
+                for(int j=0;j<8;j++)g.tick();
+                assertEquals(4,g.hearts);assertEquals(0,g.jump);
+                assertEquals(r,g.row);assertTrue(g.x>=20&&g.x<=780);
+            }
+        }
+        assertTrue(green>100);assertTrue(unsafe>0);
+    }
+    @Test public void arrowsForFlowersRespectPreviousVisitsAndJumpLock(){
+        Play g=new Play();g.start(1,23);g.x=400;g.row=1;
+        assertTrue(g.landing(0));g.jump=1;assertFalse(g.landing(0));
+        g.jump=0;g.flower[1]=true;assertFalse(g.landing(0));
+    }
+
     @Test public void resumeAndReplay() throws Exception {
         for(int m=0;m<new Play().modes.length;m++){
             Play p=new Play();p.start(m,19);

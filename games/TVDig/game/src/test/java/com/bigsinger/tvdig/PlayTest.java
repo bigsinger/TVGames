@@ -6,6 +6,24 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlayTest {
+    @Test public void undoTrailSurvivesSaveAndDoesNotDuplicateGems() throws Exception {
+        Play g=new Play();g.start(0,8);char[] initial=g.b.clone();
+        for(int i=0;i<10;i++)g.key(Game.R);
+        assertEquals(1,g.gem);assertEquals(100,g.score);assertEquals(10,g.undoCount());
+        Play q=(Play)Game.read(g.snapshot(),Play.class);
+        for(int i=0;i<10;i++)q.key(Game.A);
+        assertEquals(0,q.gem);assertEquals(0,q.score);assertEquals(0,q.hero);
+        assertArrayEquals(initial,q.b);
+        for(int i=0;i<10;i++)q.key(Game.R);assertEquals(100,q.score);
+        for(int i=0;i<6;i++)q.key(Game.L);assertEquals(12,q.undoCount());
+        q.load();assertEquals(0,q.undoCount());
+    }
+    @Test public void warningMarksTheImpactCellAndNotTheSupportCell(){
+        Play g=new Play();g.start(0,4);g.hero=27;g.b[0]='O';g.b[13]=' ';g.b[26]='.';
+        assertFalse(g.danger(13));assertTrue(g.danger(26));
+        g.b[13]='.';assertFalse(g.danger(26));g.key(Game.L);assertFalse(g.hurt);
+    }
+
     @Test public void resumeAndReplay() throws Exception {
         for(int m=0;m<new Play().modes.length;m++){
             Play p=new Play();p.start(m,19);

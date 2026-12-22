@@ -579,6 +579,48 @@ public final class Play extends Game {
         // 两处落点之间始终留出安全区，边界处也能只按一个方向避开。
         return mark+(mark-arena()<252?215:-215);
     }
+    boolean inStrike(float px){
+        return abs(px-mark)<52||attack==BARRAGE&&abs(px-secondMark())<52;
+    }
+    // 落点锁定后按当前方向预测到攻击结束。已在安全处时不要指挥玩家跑进第二束。
+    String dodgeHint(){
+        if(clock>=48)return "正在锁定落点";
+        if(!inStrike(x)){
+            if(moving&&!duck){
+                int until=clock>0?clock+14:phase;
+                for(int i=1;i<=until;i++){
+                    float at=clip(x+face*SPEED*i,arena()+32,arena()+472);
+                    if(inStrike(at))return face>0?"← 按一次刹停":"→ 按一次刹停";
+                }
+            }
+            return "已避开  ·  保持位置";
+        }
+        float near=attack==BARRAGE&&abs(x-secondMark())<52?secondMark():mark;
+        int dir=x<near?-1:1;
+        if(near-57<arena()+32)dir=1;
+        else if(near+57>arena()+472)dir=-1;
+        String arrow=dir>0?"→":"←";
+        if(!moving||duck)return arrow+" 移出落点";
+        if(face==dir)return arrow+" 继续移动";
+        // 已在跑动，当前方向有出口时无需额外刹停或调头。
+        if(near+face*57>=arena()+32&&near+face*57<=arena()+472)
+            return face>0?"→ 继续移动":"← 继续移动";
+        return arrow+" 连按两次调头";
+    }
+    // 同时检查前方一格和本格，避免临近断桥时提示跳到下一障碍上。
+    String terrainHint(){
+        if(boss||wait>0||!ground||y!=FLOOR||duck)return null;
+        for(int i=tile(x),n=0;n<2;n++,i+=face){
+            char c=site(i);
+            if(c!='_'&&c!='^'&&c!='=')continue;
+            float d=(center(i)-x)*face;
+            if(d<=0||d>225)continue;
+            String name=c=='_'?"断桥":c=='^'?"地刺":"电栅";
+            if(!moving)return name+"在前  ·  先行进再跳";
+            return name+(d>92?"在前  ·  准备起跳":"  ↑  现在跳");
+        }
+        return null;
+    }
     private void mech(){
         if(blink>0)blink--;
         if(hitPlate>0)hitPlate--;
@@ -595,7 +637,7 @@ public final class Play extends Game {
         }
         if(clock!=0)return;
         boolean hit=attack==LOW?y>=FLOOR-29:attack==HIGH?y>=FLOOR-57&&!duck:
-                abs(x-mark)<52||attack==BARRAGE&&abs(x-secondMark())<52;
+                inStrike(x);
         if(hit)hurt(false);
         if(phase>0&&--phase==0)nextAttack();
     }

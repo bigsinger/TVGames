@@ -6,6 +6,23 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlayTest {
+    @Test public void assistMatchesFirstContactEvenAfterARebound(){
+        for(float vertical:new float[]{-6.3f,-2.7f,3.1f,6.7f}){
+            Play p=new Play();p.start(0,23);p.moving=true;p.x=377;p.vx=-5.4f;
+            p.y=vertical<0?81:585;p.vy=vertical;
+            float meet=p.arrivalY();p.left=Game.clip(meet,106,560);
+            for(int n=0;n<80&&p.hits==0;n++)p.tick();
+            assertEquals(1,p.hits);assertEquals(meet,p.y,.001f);
+        }
+    }
+    @Test public void serveGuideReflectsInsideTheTableOnEitherSide(){
+        Play p=new Play();p.start(3,4);p.left=106;p.key(Game.L);p.tick();
+        assertTrue(p.serveY(8)>p.serveY(5));
+        p.serve=2;p.right=560;p.secondKey(Game.R);p.tick();
+        assertTrue(p.serveY(8)<p.serveY(5));
+        for(int i=1;i<=8;i++)assertTrue(p.serveY(i)>=60&&p.serveY(i)<=606);
+    }
+
     @Test public void resumeAndReplay() throws Exception {
         for(int m=0;m<new Play().modes.length;m++){
             Play p=new Play();p.start(m,19);

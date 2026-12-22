@@ -15,6 +15,7 @@ public final class Play extends Game {
               new String[]{"穿过公路和河道到达北岸","踩浮叶横渡莲池，点亮三朵花","躲列车、跳浮冰，120 秒过河三次"});
     }
 
+    static final int JUMP_TICKS=8;
     float x=400;int row=8,hearts=4,jump,cool,reached;boolean[] flower=new boolean[3];
     int y(int r){return 48+68*r;}
     boolean water(int r){return r>0&&r<8&&r!=4&&(mode==1||r<4);}
@@ -41,7 +42,7 @@ public final class Play extends Game {
             if(mode==0||reached>=3){row=0;detail="到达 "+reached+" 次";note="平安抵达";end(true);return;}
             level++;back();return;
         }
-        row=r;x=u;jump=8;fx(9);
+        row=r;x=u;jump=JUMP_TICKS;fx(9);
         if(!safe(x,row))miss();
     }
     public void step(){
@@ -55,11 +56,16 @@ public final class Play extends Game {
         if(!first)return;u-=x;v-=y(row);key(abs(u)>abs(v)?u<0?L:R:v>24?D:U);
     }
     boolean landing(int r){
+        if(x<20||x>780||jump>0||cool>0)return false;
         if(r==0){
             int slot=round((x-160)/240);
             return mode!=1||slot>=0&&slot<3&&!flower[slot]&&abs(x-160-slot*240)<=64;
         }
-        if(water(r))return distance(x,r)<97;
+        if(water(r)){
+            // 落脚后至少要撑过跳跃冷却，下一跳还得在允许出发的范围内。
+            float after=x+speed(r)*JUMP_TICKS;
+            return distance(x,r)<97&&after>=20&&after<=780;
+        }
         if(r==4)return true;
         float next=x-speed(r)*12;
         return safe(x,r)&&safe(next,r);
@@ -122,12 +128,22 @@ public final class Play extends Game {
             }
         }
         if(mode==2)for(int j=0;j<53;j++)p.dot((j*141+t*.31f)%805,(j*63+t*.74f)%650,1+j%3,W);
-        if(row>0&&cool==0){
+        if(row>0&&cool==0&&jump==0){
             float v=y(row-1);
             boolean ok=landing(row-1);
             p.ring(x,v,16,3,ok?M:Y,INK);
             if(ok)p.poly(M,x-9,v+5,x,v-7,x+9,v+5);
             else p.line(x-7,v,x+7,v,4,Y);
+        }
+        if(water(row)){
+            int d=speed(row)>0?1:-1;
+            float edge=d>0?780-x:x-20;
+            int c=edge<abs(speed(row))*36?Y:W;
+            // 在青蛙身后标记漂移方向，临近岸边提前变黄。
+            p.push(x-40*d,y(row),1,d>0?0:180);
+            p.line(-11,0,6,0,5,INK);p.poly(INK,14,0,-1,-11,-1,11);
+            p.line(-10,0,6,0,3,c);p.poly(c,11,0,1,-7,1,7);
+            p.pop();
         }
         if(cool>0)p.ring(x,y(row),30+cool%8,3,Y,0x24724a);
         p.at(x,y(row)-8*sinf(jump*.39f),1+.24f*sinf(jump*.39f));frog(p);p.pop();

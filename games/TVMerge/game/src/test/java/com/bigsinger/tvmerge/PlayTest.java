@@ -72,4 +72,17 @@ public class PlayTest {
         assertEquals(24,Arrays.stream(p.cells).sum());p.undo();assertEquals(4,p.cells[5]);
         assertEquals(0,p.steps);
     }
+
+    @Test public void redoReplaysTheSameSpawnAcrossSaveAndUndo() throws Exception {
+        for(int seed=1;seed<=50;seed++){
+            Play p=new Play();p.start(seed%3,seed);
+            int[] initial=p.cells.clone();
+            p.key(Game.A);assertEquals(1,p.partners());p.key(Game.R);
+            int[] after=p.cells.clone();assertTrue(p.partners()>=2);
+            p=(Play)Game.read(p.snapshot(),Play.class);p.restored();
+            p.undo();assertArrayEquals(initial,p.cells);
+            p.key(Game.A);p.key(Game.R);assertArrayEquals(after,p.cells);
+            assertEquals(1,p.steps);assertEquals(4,p.score);
+        }
+    }
 }

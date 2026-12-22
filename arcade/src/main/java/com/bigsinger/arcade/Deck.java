@@ -216,7 +216,7 @@ final class Deck extends View {
         return "page="+page+" focus="+focus+" mode="+game.mode+" t="+game.t+" score="+game.score+
             " level="+game.level+" inputs="+actions+" audio="+played+" muted="+muted+" saved="+(!failed&&!blocked)+
             " joined="+players.count()+" p2held="+game.secondHeld+" track="+track+" touch="+touchPad+" held="+game.held+" lastKey="+lastInput+" ok="+pad.input.pressing()+
-            " title="+game.title+" status="+game.status+" / "+game.detail+" / "+(touchPad?game.touchLabel():game.confirm)+" "+game.visibleState();
+            " title="+game.title+" status="+game.status+" / "+game.detail+" / "+(touchPad?game.touchLabel():game.confirm)+" "+game.visibleState()+(page==MENU?" preview="+preview(focus):"");
     }
     private void play(int id){
         if(id<0||muted)return;
@@ -288,8 +288,14 @@ final class Deck extends View {
         best=Math.max(game.displayScore(),best);
         SharedPreferences.Editor e=prefs.edit().putInt("mode",game.mode).putInt("best"+game.mode,best)
                 .putBoolean("resume",game.result==0);
-        if(game.result!=0)e.remove(slot());
-        else try{e.putString(slot(),Base64.encodeToString(game.snapshot(),Base64.NO_WRAP));}
+        if(game.result!=0)e.remove(slot()).remove("preview"+game.mode);
+        else try{
+            e.putString(slot(),Base64.encodeToString(game.snapshot(),Base64.NO_WRAP));
+            // 与进度一起提交，切换焦点不反序列化其他棋盘。旧局下一次保存时补齐。
+            String detail=game.detail;
+            if(detail==null||detail.trim().isEmpty()||detail.length()>14)detail=clock(game.t);
+            e.putString("preview"+game.mode,game.displayScore()+" 分   ·   "+detail);
+        }
         catch(IOException error){failed=true;return false;}
         failed=!e.commit();return !failed;
     }
@@ -483,10 +489,11 @@ final class Deck extends View {
             if(page==HELP){help();return true;}
             if(page==OVER&&SystemClock.uptimeMillis()-entered<UNLOCK)return true;
             int dy=page==MENU?pitch():68, idx=(int)((y-first())/dy);
-            if(y>=first()&&idx<rows()&&y<first()+(idx+1)*dy-6
-                    &&x>=(page==MENU?660:398)&&x<(page==MENU?1220:882)){
+            int height=page==MENU?dy-(gridMenu()?12:11):56;
+            if(y>=first()&&idx<rows()&&y<first()+idx*dy+height
+                    &&x>=(page==MENU?661:399)&&x<(page==MENU?(gridMenu()?1218:1217):881)){
                 if(gridMenu()){
-                    if(idx>=menuRows()||x>=933&&x<947)return true;
+                    if(idx>=menuRows()||x>=932&&x<947)return true;
                     if(x>=947)idx+=menuRows();
                     if(idx>=rows())return true;
                 }
@@ -553,6 +560,9 @@ final class Deck extends View {
         c.restore();
     }
     private static String number(int n){return n<10?"0"+n:""+n;}
+    private String preview(int i){
+        return prefs.contains("run"+i)?prefs.getString("preview"+i,""):"";
+    }
     private void menu(){
         int a=game.color;
         p.grad(0x132541,INK);
@@ -593,7 +603,10 @@ final class Deck extends View {
             p.label(game.goals[i],737,y+(pitch()==79?50:55),18,on?0x213450:SOFT,452);
             if(prefs.contains("run"+i))p.word("续玩",1190,y+25,19,fg,84,1);
         }
-        p.label("最佳成绩     "+prefs.getInt("best"+focus,0),667,first()+menuRows()*pitch()+28,22,a,500);
+        int footer=first()+menuRows()*pitch()+28;
+        p.label("最佳成绩     "+prefs.getInt("best"+focus,0),667,footer,22,a,206);
+        String summary=preview(focus);
+        if(!summary.isEmpty())p.word("续玩  "+summary,1215,footer,20,W,326,1);
     }
     private void playfield(Canvas c){
         int a=game.color;

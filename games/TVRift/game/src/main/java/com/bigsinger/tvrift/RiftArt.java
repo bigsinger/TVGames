@@ -589,17 +589,15 @@ final class RiftArt {
             if(a.kind==PRISON)hint=a.floor==FLOOR?"靠近解救人质，获得武器":"跳到高台，靠近救援";
             if(a.kind==HANGAR)hint="走近登车   /   跳过保留步兵";
         }
-        int index=g.tile(g.x+g.face*148);
-        char c=g.site(index);
-        if((c=='_'||c=='^'||c=='=')&&!g.boss)hint="前方障碍    /    上键或 OK 跳跃";
+        String obstacle=g.terrainHint();
+        if(obstacle!=null)hint=obstacle;
         if(g.wait==0&&g.duck)hint="再按下起身   /   方向键恢复行进";
-        p.word(hint,754,592,20,SOFT,388,1);
+        p.word(hint,754,592,20,obstacle==null?SOFT:Y,388,1);
         if(g.boss&&g.clock<=64&&g.clearing==0&&g.stun==0){
             int color=danger(g);
             p.box(252,132,296,78,DARK,9);
             p.text(g.attack==LOW?(g.clock>34?"冲击波   准备跳":"↑  现在跳跃"):
-                    g.attack==HIGH?"高能束   ↓ 下蹲":g.clock>=48?"正在锁定落点":
-                    (g.attack==RAIN?"落雷":"双重齐射")+(g.mark-g.arena()<252?"  → 向右避开":"  ← 向左避开"),400,162,25,color);
+                    g.attack==HIGH?(g.duck?"保持下蹲":"高能束   ↓ 下蹲"):g.dodgeHint(),400,162,24,color);
             p.rect(271,190,258,6,PLATE);p.rect(271,190,g.clock*258/64f,6,color);
         }
         if(g.tip>0){

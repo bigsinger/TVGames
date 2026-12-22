@@ -150,6 +150,8 @@ public final class Play extends Game {
         for(int i=0;i<board.length;i++)if(board[i]==0){
             int attack=weight(i,2),defense=weight(i,1);
             int v=attack*10+(difficulty==0?0:defense*(difficulty==1?2:9))-abs(i%w-6)-abs(i/w-6)+noise(18000,2500,450,80);
+            // 有一步成五时优先获胜，不能被对方威胁和局面加分挤掉。
+            if(attack>=100000)return i;
             if(difficulty>=3&&defense>=100000)v+=90000;
             if(difficulty==4&&attack<100000){
                 board[i]=2;int threats=0;
@@ -206,7 +208,7 @@ public final class Play extends Game {
                 finish(margin>0?1:2,"胜 "+abs(margin)+" 目");return;
             }
         }else{
-            if(board[z]!=0||mode==1&&flips(z,turn,true)==0){fx(2);return;}
+            if(board[z]!=0||mode==1&&flips(z,turn,true)==0){msg(board[z]!=0?"此处已有棋子":"请选择标有翻转数的落点");fx(2);return;}
             board[z]=turn;record(z);
             if(mode==2){
                 if(weight(z,turn)>=100000){finish(turn,"五子相连");return;}
@@ -302,6 +304,15 @@ public final class Play extends Game {
         for(int i=0;i<a.length;i++)a[i]=r.legal(board,selected,i,1);
         return a;
     }
+    // 横移按行轮选，纵移按列轮选。两种顺序都能到达所有合法点。
+    void flipCursor(int sign,boolean vertical){
+        int pos=vertical?(cursor%8)*8+cursor/8:cursor;
+        for(int i=0;i<64;i++){
+            pos=(pos+64+sign)%64;
+            int next=vertical?(pos%8)*8+pos/8:pos;
+            if(flips(next,1,false)>0){cursor=next;return;}
+        }
+    }
     void starCursor(int sign){
         boolean[] a=selected<0?null:targets();
         for(int i=0;i<425;i++){
@@ -333,17 +344,19 @@ public final class Play extends Game {
         }
         if(mode==5){
             if(k==A){if(roll==0)dice();else fly(cursor);}
-            else if(roll>0){cursor=(cursor+d+4)%4;fx(0);}
+            else if(roll>0){
+                for(int n=0;n<4;n++){
+                    cursor=(cursor+d+4)%4;
+                    if(Flight.advance(board[cursor],roll)>=0)break;
+                }
+                fx(0);
+            }
             return;
         }
         if(k!=A){
             if(mode==6)starCursor(d);
-            else if(mode==1){
-                for(int i=0;i<64;i++){
-                    cursor=(cursor+64+DX[k]+9*DY[k])%64;
-                    if(flips(cursor,1,false)>0)break;
-                }
-            }else if(passFocus)passFocus=false;
+            else if(mode==1)flipCursor(d,k==U||k==D);
+            else if(passFocus)passFocus=false;
             else if(mode==4&&k==U&&cursor<w)passFocus=true;
             else cursor=(cursor%w+DX[k]+w)%w+w*((cursor/w+DY[k]+h)%h);
             fx(0);hud();return;
@@ -365,7 +378,7 @@ public final class Play extends Game {
         if(!first)return;
         if(choosing){
             int n=(int)((y-143)/81);
-            if(x>=145&&x<=655&&y>=143&&n<5){difficulty=n;key(A);}return;
+            if(x>=145&&x<655&&y>=143&&n<5&&y-143-81*n<68){difficulty=n;key(A);}return;
         }
         if(mode==3&&x>=568){if(reading&&y>220&&y<440)closeBook();else page(y<320?1:-1);return;}
         if(reading)closeBook();
@@ -375,7 +388,11 @@ public final class Play extends Game {
             if(x>=160&&x<640&&y>=255&&y<=371){promotion=(int)((x-160)/120);key(A);}
             return;
         }
-        if(mode==4&&x>=681&&y<110){passFocus=true;key(A);return;}
+        if(mode==4&&x>=686&&x<790&&y>=45&&y<103){
+            if(passFocus)key(A);
+            else{passFocus=true;fx(0);hud();}
+            return;
+        }
         if(mode==5&&roll==0){dice();return;}
         float closest=mode==6?26:mode==5?36:scale()*.69f;int hit=-1;
         for(int i=0;i<(mode==5?4:mode==6?425:w*h);i++){
@@ -450,7 +467,21 @@ public final class Play extends Game {
             p.pop();p.text(""+(i%4+1),x+14,y-13,15,W);
         }
         if(roll>0&&skip==0&&turn==1){
-            p.text(Flight.advance(board[cursor],roll)<0?"不可飞":"选中 "+(cursor+1)+" 号",400,623,19,Y);
+            int dest=Flight.advance(board[cursor],roll);
+            if(dest>=0){
+                int[] next=Flight.move(board,cursor,roll);
+                boolean hit=false;
+                for(int i=4;i<8;i++)if(board[i]>=0&&next[i]<0)hit=true;
+                String event=hit?"可撞机":dest==Flight.GOAL?"到港":board[cursor]<0?"起飞":
+                        dest<board[cursor]+roll?"折返":dest>board[cursor]+roll?"跃进":"前进";
+                float tx=dest<52?path(Flight.global(cursor,dest),true):400;
+                float ty=dest<52?path(Flight.global(cursor,dest),false):320+223-32*(dest-52);
+                for(int i=0;i<12;i++){
+                    float angle=t*.024f+i*.523599f;
+                    p.dot(tx+23*cosf(angle),ty+23*sinf(angle),2.6f,hit?O:Y);
+                }
+                p.text((cursor+1)+" 号  ·  "+event+"  ·  距到港 "+(Flight.GOAL-dest)+" 格",400,623,19,Y);
+            }else p.text("请换一架飞机",400,623,19,Y);
         }
     }
     public String visibleState(){
@@ -531,9 +562,14 @@ public final class Play extends Game {
             }else if(mode==1&&flips(i,1,false)>0&&turn==1&&winner<0)p.text(""+flips(i,1,false),x,y,22,focus?INK:M);
             if(hit!=null&&hit[i])p.ring(x,y,9,3,INK,M);
             if(last==i&&winner<0)p.dot(x,y+(mode==6?11:s*.32f),flash>0?7:4,F);
+            if(winner>=0&&review>0&&board[i]!=positions.get(review-1)[i]){
+                float r=mode==6?17:s*.4f;
+                p.line(x-r,y+r,x+r,y+r,5,INK);
+                p.line(x-r,y+r,x+r,y+r,3,board[i]==0?F:Y);
+            }
         }
         if(mode==4){
-            p.box(686,45,104,58,passFocus?Y:INK,10);p.text("停手",738,74,22,passFocus?INK:W);
+            p.box(686,45,104,58,passFocus?Y:INK,10);p.text(passFocus?"确认停手":"停手",738,74,22,passFocus?INK:W);
             p.text("贴 6.5",738,135,18,SOFT);
         }
         if(promote>=0){

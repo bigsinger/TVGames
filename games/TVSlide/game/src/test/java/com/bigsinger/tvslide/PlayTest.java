@@ -37,4 +37,24 @@ public class PlayTest {
         for(int i=0;i<70;i++)p.tick();
         assertEquals(2,p.level);
     }
+
+    @Test public void introTracksWrongTurnsAndUndo(){
+        Play p=new Play();p.start(0,8);
+        assertEquals("试试向右移",p.firstLesson());
+        p.key(Game.U);assertEquals("OK 可撤销",p.firstLesson());
+        p.key(Game.A);p.key(Game.R);assertEquals("试试向下移",p.firstLesson());
+        p.key(Game.D);p.key(Game.R);assertEquals(0,p.distance());
+    }
+    @Test public void shufflesAvoidNearlySolvedStarts(){
+        for(int m=0;m<3;m++)for(int seed=1;seed<=80;seed++){
+            Play p=new Play();p.start(m,seed);
+            for(int level=1;level<=3;level++){
+                p.level=level;p.layout();
+                assertTrue("size "+p.n+" level "+level+" seed "+seed,p.distance()>=p.floorSteps());
+                assertTrue(p.distance()<=p.proof.length);
+                for(int k:p.proof){assertTrue(p.can(k));p.move(k);}
+                assertEquals(0,p.distance());
+            }
+        }
+    }
 }

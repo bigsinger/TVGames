@@ -275,4 +275,20 @@ public final class GameTest {
         reachability(); outcomes(); powerups(); fireSettings(); scores(); stress();
         System.out.println("OK: 1120 maps, objectives, pickups, auto/manual fire, snapshots, scores, 420000 simulation steps");
     }
+
+    @org.junit.Test public void iceCannotRenewMomentumAfterRelease(){
+        Game g=empty(FLAGS);Arrays.fill(g.map.land,ICE);
+        g.step(1,false);float x=g.player.x;
+        for(int i=0;i<60;i++)g.step(-1,false);
+        check(g.slide==0&&Math.abs(g.player.x-x-.5175f)<.001f,"冰面松手只滑九帧");
+    }
+    @org.junit.Test public void frozenShellCanBeInterceptedRegardlessOfOrder(){
+        for(int i=0;i<2;i++){
+            Game g=empty(GUARD);g.freeze=90;
+            Shell friend=new Shell(g.player,0,1),enemy=new Shell(new Tank(SCOUT,5,11,1),0,1);
+            g.shells.add(i==0?friend:enemy);g.shells.add(i==0?enemy:friend);
+            for(int j=0;j<3;j++)g.step(-1,false);
+            check(g.shells.isEmpty()&&g.lives==3&&g.effects.size()==1,"冻结炮弹相消");
+        }
+    }
 }

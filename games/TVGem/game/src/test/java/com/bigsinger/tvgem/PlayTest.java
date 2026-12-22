@@ -42,4 +42,38 @@ public class PlayTest {
         }
         fail();
     }
+
+    @Test public void hintPrefersIceAndDoesNotChangeTheBoardOrPendingEffects(){
+        int boardsWithDifferentMoves=0;
+        for(int seed=1;seed<=32;seed++){
+            Play p=new Play();p.start(1,seed);
+            int[] before=p.b.clone();
+            p.mark[9]=true;boolean[] pending=p.mark.clone();
+            assertTrue(p.hint());int a=p.h,z=p.j;
+            assertArrayEquals(before,p.b);assertArrayEquals(pending,p.mark);
+            p.swap(a,z);assertTrue(p.matches(true));int best=p.hintValue();p.swap(a,z);
+            boolean worse=false;
+            for(int i=0;i<64;i++)for(int k=2;k<4;k++){
+                int other=p.next(i,k);
+                p.swap(i,other);
+                if(p.matches(true)){
+                    assertTrue(p.hintValue()<=best);
+                    if(p.hintValue()<best)worse=true;
+                }
+                p.swap(i,other);
+            }
+            if(worse)boardsWithDifferentMoves++;
+        }
+        assertTrue(boardsWithDifferentMoves>0);
+    }
+    @Test public void lastSwapCountsButClockCannotBeExtended(){
+        Play p=new Play();p.start(2,76);p.t=5399;p.score=2990;p.cur=p.h;
+        p.key(Game.A);p.key(p.j==p.h+1?Game.R:Game.D);
+        for(int i=0;i<600&&p.result==0;i++)p.tick();
+        assertEquals(1,p.result);
+        Play q=new Play();q.start(2,12);q.t=5400;q.travel=1;q.tick();
+        q.key(Game.A);assertFalse(q.picked);
+        q.touch(q.x(q.h),q.y(q.h),true);assertFalse(q.picked);
+        q.tick();assertEquals(-1,q.result);
+    }
 }

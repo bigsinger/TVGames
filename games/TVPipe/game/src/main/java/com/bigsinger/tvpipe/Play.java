@@ -6,7 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
-    @Override public String guide(){return "每按一次 OK 旋转一段管道。让水流从水源传到所有终点。\n先接通没有分支的弯管，再调整岔口。";}
+    @Override public String guide(){return "每按一次 OK 旋转一段管道。让水流从水源传到所有终点。\n优先处理通水管道的红点。十字管无需旋转，不扣工时。";}
     @Override public int instrument(){return WATER;}
     private static final long serialVersionUID=1;
     public Play(){
@@ -55,9 +55,23 @@ public final class Play extends Game {
             }
         }
     }
+    int leaks(int i){
+        int mask=0;
+        for(int k=0;k<4;k++)if((b[i]&(1<<k))!=0){
+            int z=next(i,k);
+            if(z==i||(b[z]&(1<<(k^2)))==0)mask|=1<<k;
+        }
+        return mask;
+    }
+    int activeLeaks(){
+        int n=0;
+        for(int i=0;i<36;i++)if(wet[i])n+=Integer.bitCount(leaks(i));
+        return n;
+    }
     public void key(int k){
         if(delay!=0)return;
         if(k!=A){cur=next(cur,k);return;}
+        if(rot(b[cur])==b[cur]){msg("十字管已固定，工时不变");return;}
         int prev=count;
         spin=10;spun=cur;
         budget--;b[cur]=rot(b[cur]);flow();fx(count>prev?4:0);
@@ -91,13 +105,12 @@ public final class Play extends Game {
         for(int i=0;i<36;i++){
             p.box(x(i)-44,y(i)-44,88,88,i==cur?Y:0x1b3a4e,9);
             p.box(x(i)-39,y(i)-39,78,78,INK,7);
-            int leak=0;
-            for(int k=0;k<4;k++)if(next(i,k)==i||(b[next(i,k)]&(1<<(k^2)))==0)leak|=1<<k;
+            int leak=leaks(i);
             float v=spun==i?spin*.1f:0;
             p.push(x(i),y(i),1,-90*v*v*(3-2*v));pipe(p,b[i],wet[i],leak);p.pop();
         }
         p.poly(W,175,64,165,81,185,81);p.dot(175,82,10,W);
-        p.text("蓝管已通水   ·   红点是缺口",400,605,23,B);
+        p.text("蓝管漏口 "+activeLeaks()+" 处   ·   红点是缺口",400,605,23,B);
     }
     public void cover(P p){
         p.grad(0x17445b,0x0f716a);

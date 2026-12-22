@@ -54,4 +54,26 @@ public class PlayTest {
         Play g=new Play();g.start(2,7);g.lines=300;assertEquals(36,g.interval());
         g.t=7199;g.tick();assertEquals(1,g.result);
     }
+
+    @Test public void predictedRowsMatchActualLockWithoutWritingTheBoard(){
+        Play p=new Play();p.start(Play.CHILL,7);p.type=0;p.rotation=1;
+        int gap=p.x+p.shape(0,1)[0][0];
+        for(int i=160;i<200;i++)if(i%10!=gap)p.board[i]=1;
+        int[] before=p.board.clone();
+        assertEquals(15<<16,p.previewRows(p.ghost()));assertArrayEquals(before,p.board);
+        p.key(Game.L);assertEquals(0,p.previewRows(p.ghost()));
+        p.key(Game.R);p.hard();assertEquals(4,p.lines);
+    }
+    @Test public void puzzleDoesNotCarryDoubleDownAcrossBlueprints(){
+        Play p=new Play();p.start(4,15);p.x=p.targetX;p.rotation=p.targetRot;
+        p.key(Game.D);p.key(Game.D);assertEquals(2,p.level);
+        p.key(Game.D);assertEquals(1,p.placed);assertEquals(1,p.y);
+    }
+    @Test public void duelLastRowIsNotADropAndOppositeSeatIsInert(){
+        Play p=new Play();p.start(Play.DUEL,15);
+        p.touch(125,563,true);assertEquals(1,p.rotation);assertEquals(0,p.placed);
+        p.secondTouch(120,606,true);p.touch(455,400,true);
+        assertEquals(0,p.rival.placed);assertFalse(p.swapped);
+        p.secondTouch(658,604,true);assertEquals(1,p.rival.placed);
+    }
 }

@@ -40,7 +40,7 @@ public final class Play extends Game {
     public void key(int k){
         if(k==A){
             if(energy<480)return;
-            energy=0;shield=75;fx(8);
+            energy=0;shield=max(shield,75);hud();fx(8);
             for(int i=shots.size()-1;i>=0;i--)if(shots.get(i).type==1)shots.remove(i);
         }else{
             drag=false;x=clip(x+DX[k]*22,28,772);y=clip(y+DY[k]*22,50,605);
@@ -71,6 +71,11 @@ public final class Play extends Game {
             }
             wave++;
         }
+    }
+    // 提前给出弹幕类型。瞄准弹仍在发射瞬间锁定，预告不用虚假的固定落点。
+    int bossWarning(Unit e){
+        if(e.type!=3||e.y<=25||42-e.age%42>18)return 0;
+        return e.age/42%2==0?1:4;
     }
     void fire(Unit e){
         float a=(float)atan2(y-e.y,x-e.x),v=2.35f+min(6,level)*.19f;
@@ -257,9 +262,16 @@ public final class Play extends Game {
                 p.box(149,7,502,16,INK,7);p.box(152,10,496f*e.hp/bossHp,10,F,5);
             }
             jet(p,e.x,e.y,e.type==3?1.74f:e.type==2?.68f:.5f,c,false,t);
+            int warning=bossWarning(e);
+            if(warning>0){
+                int color=warning==4?Y:F;
+                p.box(e.x-45,e.y-36,90,34,INK,9);
+                p.text(warning==4?"扇射":"瞄准",e.x,e.y-21,19,color);
+                p.rect(e.x-39,e.y-8,78*(e.age%42-23)/18f,3,color);
+            }
         }
         if(shield>0)for(int j=0;j<42;j++){
-            float a=.15f*j+t*.045f;p.dot(x+45*cosf(a),y+45*sinf(a),2.8f,M);
+            float a=.15f*j+t*.045f;p.dot(x+45*cosf(a),y+45*sinf(a),2.8f,shield<=18?Y:M);
         }
         jet(p,x,y,.77f,0x54d8ff,true,t);
         p.dot(x,y,4,Y);

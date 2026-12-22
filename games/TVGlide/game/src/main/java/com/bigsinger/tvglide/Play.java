@@ -33,15 +33,22 @@ public final class Play extends Game {
     public void key(int k){if(k==D&&!flying)k=A;if(k==D&&flying){vy=3.6f;fx(0);}if(k==A||k==U){flying=true;vy=-5.4f;jet=12;fx(9);}}
     float center(int i){return yy[i]+(mode==1?34*sinf(t*.024f+i*3):0);}
     float gap(){return mode==0?118:101;}
+    static final int STAR_X=32,STAR_Y=41;
+    boolean aligned(int i){return abs(y-center(i))<STAR_Y;}
+    boolean collectible(int i){
+        return !got[i]&&guard==0&&abs(xx[i]-172)<STAR_X&&aligned(i);
+    }
+    void progress(){
+        status="星星 "+stars+" / "+quota();detail="护盾 × "+shield;
+    }
     void crash(float cy){
         if(guard>0)return;
         fx(3);guard=82;y=cy;vy=0;
         if(--shield==0){note="穿过 "+pass+" 道门";end(false);}
     }
     public void step(){
-        status="星星 "+stars+" / "+quota();detail="护盾 × "+shield;
         if(spark>0)spark--;
-        if(!flying)return;
+        if(!flying){progress();return;}
         if(guard>0)guard--;if(jet>0)jet--;
         speed=min(3.75f,2.42f+pass*.065f);scroll+=speed;
         vy=min(7,vy+.246f);y+=vy+stream();
@@ -49,10 +56,10 @@ public final class Play extends Game {
         for(int i=0;i<3&&result==0;i++){
             xx[i]-=speed;float delta=abs(y-center(i));
             if(abs(xx[i]-172)<53&&delta>gap()-20)crash(center(i));
-            if(!got[i]&&abs(xx[i]-172)<32&&delta<41&&guard==0){
+            if(collectible(i)){
                 got[i]=true;spark=23;stars++;collected++;score+=100;fx(4);
                 if(stars==quota()){
-                    if(mode<2&&level>=mode+2){note="收集 "+collected+" 颗星";end(true);return;}
+                    if(mode<2&&level>=mode+2){note="收集 "+collected+" 颗星";progress();end(true);return;}
                     stars=0;level++;shield=min(3,shield+1);msg("星星收齐  ·  第 "+level+" 段");fx(8);
                 }
             }
@@ -61,6 +68,7 @@ public final class Play extends Game {
             }
             if(xx[i]<-62){got[i]=false;xx[i]+=960;yy[i]=clip(yy[(i+2)%3]+rand(281)-140,177,448);}
         }
+        progress();
     }
     void jelly(P p,int t){
         for(int i=-2;i<=2;i++){
@@ -107,12 +115,26 @@ public final class Play extends Game {
                     }
                 }
             }
-            if(!got[i]&&x>125)p.star(x,y,14+3*sinf(t*.1f),Y);
+            if(!got[i]&&x>172-STAR_X){
+                // 刻度与收星判定共用高度，随潮汐模式实时移动。
+                if(x<515){
+                    int c=guard>0?SOFT:aligned(i)?M:Y;
+                    for(int d=-1;d<=1;d+=2){
+                        float v=y+d*STAR_Y;
+                        p.line(x-14,v,x+14,v,4,c);
+                        p.line(x-14,v,x-14,v-7*d,4,c);
+                    }
+                }
+                p.star(x,y,14+3*sinf(t*.1f),guard>0?SOFT:Y);
+            }
         }
         if(spark>0)for(int j=0;j<7;j++)p.star(172+(64-spark*2)*cosf(j*.897f),y+(64-spark*2)*sinf(j*.897f),spark*.35f,Y);
         if(jet>0)for(int i=-1;i<=1;i++)p.dot(172+i*14,y+81-jet*4,jet*.5f,W);
         p.push(172,y+(flying?0:9*sinf(t*.08f)),1,vy*3);jelly(p,t);p.pop();
-        if(guard>0&&guard%16<10)p.ring(172,y+41,6,2,M,B);
+        if(guard>0){
+            p.box(52,42,116,33,INK,12);p.text("保护中",110,55,18,W);
+            p.box(62,68,96*guard/82f,4,M,2);
+        }
         if(!flying){p.box(217,393,366,53,INK,24);p.text("按 OK 上浮，松开下沉",400,420,23,W);}
     }
     public void cover(P p){

@@ -6,6 +6,27 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlayTest {
+    @Test public void highlightedMovesAgreeWithVehicleBoundsAcrossAllLots(){
+        for(int i=0;i<15;i++){
+            Play g=new Play();g.start(i/5,22);g.level=i%5+1;g.load();
+            for(int j=0;j<g.car.length;j++)for(int d=-1;d<=1;d+=2){
+                int old=g.car[j],z=g.destination(j,d);
+                g.pick=j;g.key((g.axis[j]==1?0:1)+(d>0?2:0));
+                if(z<0)assertEquals(old,g.car[j]);
+                else{
+                    assertEquals(j,g.at(z));assertEquals(old+g.axis[j]*d,g.car[j]);
+                    g.undo();assertEquals(old,g.car[j]);
+                }
+            }
+        }
+    }
+    @Test public void touchUndoIsLimitedToTheVisibleBar(){
+        Play g=new Play();g.start(0,1);g.key(Game.A);g.key(Game.R);
+        assertEquals(13,g.car[0]);g.touch(50,605,true);g.touch(400,630,true);
+        assertEquals(13,g.car[0]);g.touch(400,602,true);assertEquals(12,g.car[0]);
+        assertEquals(-1,g.pick);assertTrue(g.trail.isEmpty());
+    }
+
     @Test public void resumeAndReplay() throws Exception {
         for(int m=0;m<new Play().modes.length;m++){
             Play p=new Play();p.start(m,19);

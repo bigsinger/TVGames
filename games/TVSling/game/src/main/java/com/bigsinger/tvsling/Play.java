@@ -77,14 +77,14 @@ public final class Play extends Game {
                 fx(1);
             }else{
                 for(Piece a:blocks){
-                    float r=dist(a.x,a.y,s.x,s.y);
-                    if(r<84)a.hp-=r<44?3:r<65?2:a.type==2?0:1;
+                    a.hp-=blastDamage(a,dist(a.x,a.y,s.x,s.y));
                 }
                 flash(s.x,s.y,24);shots.clear();wait=46;
             }
             return;
         }
-        if(wait>0)return;
+        // 允许趁上一发结算时调好下一发，不预存发射键。
+        if(wait>0&&(k==A||ammo==0))return;
         if(k!=A){angle=clip(angle+DX[k],7,79);speed=clip(speed-DY[k]*.35f,8,19);fx(0);}
         if(k==A&&ammo>0){
             Piece b=new Piece(116,438,28,28,3,1);b.vx=vx();b.vy=vy();
@@ -93,9 +93,15 @@ public final class Play extends Game {
         hud();
     }
     public void touch(float x,float y,boolean first){
-        if(shots.size()>0){if(first)key(A);return;}
+        if(transition>0)return;
+        if(!shots.isEmpty()){if(first)key(A);return;}
+        if(ammo==0)return;
         angle=clip((float)toDegrees(atan2(438-y,x-116)),7,79);
         speed=clip(dist(x,y,116,438)/30,8,19);hud();
+    }
+    static final int REACH=84,CORE_REACH=65;
+    int blastDamage(Piece target,float r){
+        return r<44?3:r<CORE_REACH?2:r<REACH&&target.type!=2?1:0;
     }
     void flash(float u,float v,int n){blastX=u;blastY=v;blast=n;shake=n/3;fx(n==24?8:2);}
     void shards(Piece b){
@@ -198,6 +204,34 @@ public final class Play extends Game {
         }else if(ammo==0&&shots.isEmpty()&&wait==0){note="弹药用尽";end(false);}
         hud();
     }
+    // 与发射采用同一风力、重力和六次子步。只预览首次接触，保留反弹和坍塌的判断空间。
+    int preview(P p){
+        float x=116,y=438,u=vx(),v=vy();
+        for(int frame=1;frame<=139;frame++){
+            u+=wind;v+=.36f;
+            for(int part=0;part<6;part++){
+                x+=u/6;y+=v/6;
+                if(x>819||x<0)return -1;
+                if(y>526){
+                    if(p!=null)p.ring(x,526,8,3,Y,INK);
+                    return frame;
+                }
+                for(int i=0;i<blocks.size();i++){
+                    Piece d=blocks.get(i);
+                    if(d.hp<=0)continue;
+                    float a=max(0,abs(x-d.x)-d.w/2);
+                    if(a>=14)continue;
+                    float b=max(0,abs(y-d.y)-d.h/2);
+                    if(a*a+b*b<196){
+                        if(p!=null)p.ring(x,y,9,3,Y,INK);
+                        return frame;
+                    }
+                }
+            }
+            if(p!=null&&frame%2==1)p.dot(x,y,4,W);
+        }
+        return -1;
+    }
     void sky(P p){
         p.grad(mode==1?0x154367:mode==2?0x27224e:0x5261af,mode==1?0x91dac7:mode==2?0xd35c80:0xffbd87);p.dot(536,182,91,0xffdc9e);
         for(int j=0;j<9;j++){
@@ -232,10 +266,14 @@ public final class Play extends Game {
             p.pop();
         }
         for(int i=0;i<trace;i++)p.dot(tx[i],ty[i],shots.isEmpty()?2:3,shots.isEmpty()?SOFT:Y);
-        if(shots.isEmpty()&&transition==0)for(int i=1;i<60;i+=2){
-            float x=116+vx()*i+wind*.5f*i*(i+1),y=438+vy()*i+.18f*i*(i+1);
-            if(y>540)break;
-            p.dot(x,y,4,W);
+        if(shots.isEmpty()&&transition==0&&ammo>0)preview(p);
+        if(mode==2&&!spent&&!shots.isEmpty()){
+            Piece shot=shots.get(0);
+            for(int i=0;i<32;i++){
+                float a=i*(float)PI/16,x=cosf(a),y=sinf(a);
+                p.dot(shot.x+REACH*x,shot.y+REACH*y,2,W);
+                p.dot(shot.x+CORE_REACH*x,shot.y+CORE_REACH*y,2.5f,Y);
+            }
         }
         for(Piece b:shots)p.bead(b.x,b.y,b.w/2,mode==1?M:mode==2?F:B);
         for(int i=0;i<dust.length;i+=6)if(dust[i+4]>0&&dust[i+1]<547){

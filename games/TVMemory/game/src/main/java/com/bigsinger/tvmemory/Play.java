@@ -30,6 +30,7 @@ public final class Play extends Game {
         detail=mode==2?"蓝 "+wins[0]+"   红 "+wins[1]:mode==1?"剩余 "+clock(5459-max(0,t-179)):"尝试 "+tries+" 次";
     }
     public void key(int k){
+        if(result!=0)return;
         if(k!=A){cursor=((cursor/w+DY[k]+4)%4)*w+(cursor%w+DX[k]+w)%w;fx(0);return;}
         if(preview>0||timer>0||done[cursor]||cursor==first)return;
         flip=12;opened=cursor;
@@ -46,11 +47,20 @@ public final class Play extends Game {
             }else if(mode==2)turn=1-turn;
             first=second=-1;
             if(pairs*2==cards.length){
-                note=mode!=2?"水果全部入篮":wins[0]==wins[1]?"平局":wins[0]>wins[1]?"蓝方获胜":"红方获胜";end(true);
+                note=mode!=2?"水果全部入篮":wins[0]==wins[1]?"平局":wins[0]>wins[1]?"蓝方获胜":"红方获胜";hud();end(true);return;
             }
         }
         if(mode==1&&t>=5579&&timer==0){note="时间到";end(false);}
         hud();
+    }
+    String prompt(){
+        if(preview>0)return "记住画面    "+(1+preview/60);
+        if(timer>0){
+            if(cards[first]==cards[second])return mode==2?"配对成功  ·  继续翻牌":"配对成功";
+            return mode==2?(turn==0?"下一手  ·  红方":"下一手  ·  蓝方"):"记住这两个位置";
+        }
+        String who=mode==2?(turn==0?"蓝方  ·  ":"红方  ·  "):"";
+        return who+(first<0?"选第一张":"找相同的另一张");
     }
     int size(){return w==6?121:135;}
     public void touch(float x,float y,boolean start){
@@ -64,7 +74,10 @@ public final class Play extends Game {
     public void paint(P p){
         p.grad(0x123334,0x09514e);
         int s=size();
-        p.text(preview>0?"记住画面    "+(1+preview/60):mode==2?turn==0?"蓝方翻牌":"红方翻牌":"翻开一对相同的果实",400,40,25,preview>0?Y:turn==1?F:B);
+        boolean miss=timer>0&&cards[first]!=cards[second];
+        int active=mode==2&&miss?1-turn:turn;
+        p.text(prompt(),400,40,25,preview>0?Y:mode==2?(active==1?F:B):timer>0&&!miss?M:W);
+        if(mode==1&&t>=4979)p.text(clock(5638-t),692,40,25,Y);
         for(int i=0;i<cards.length;i++){
             int x=400-s*w/2+i%w*s+6,y=348-s*2+i/w*s+6,z=s-13;
             if(i==cursor)p.box(x-5,y-5,z+10,z+14,Y,13);

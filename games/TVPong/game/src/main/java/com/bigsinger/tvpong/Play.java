@@ -120,6 +120,19 @@ public final class Play extends Game {
         float d=mode==0?3.1f:mode==1?4.25f:9;
         right=clip(right+clip(target-right,-d,d),106,560);
     }
+    // 按与碰撞相同的固定帧步进，贴边时丢弃越界距离。只预报第一次进入拍面的位置。
+    float arrivalY(){
+        float u=x,v=y,s=vy;
+        for(int i=0;i<80&&u>75;i++){
+            u+=vx;v+=s;
+            if(v<60||v>606){s=-s;v=clip(v,60,606);}
+        }
+        return v;
+    }
+    float serveY(int dot){
+        float v=y+dot*18*slope;
+        return v<60?120-v:v>606?1212-v:v;
+    }
     void bat(P p,float x,float y,int c){
         int d=x>400?-1:1;
         p.oval(x+5,y+9,31,64,0x0d394e);
@@ -149,17 +162,15 @@ public final class Play extends Game {
             p.box(639,14,124,40,INK,9);p.text("2P   蓝",701,34,22,B);
         }
         if(moving){
-            if(vx<0&&x<390&&mode!=1&&!localPair()){
-                float meet=y+vy*(75-x)/vx;
-                if(meet<60)meet=120-meet;
-                if(meet>606)meet=1212-meet;
+            if(vx<0&&x<390&&x>75&&mode!=1&&!localPair()){
+                float meet=arrivalY();
                 p.line(12,meet-27,12,meet+27,6,abs(meet-left)<73?M:Y);
             }
             float lift=abs(sinf((x-75)*.009666f));
             p.oval(x+8,y+7+lift*12,13,7,0x0c4056);
             for(int i=5;i>0;i--)if(tx[i]!=0)p.dot(tx[i],ty[i],7-i,0x83bec8);
         }else{
-            for(int i=1;i<9;i++)p.dot(x+i*18*(server()==0?1:-1),y+i*18*slope,4,Y);
+            for(int i=1;i<9;i++)p.dot(x+i*18*(server()==0?1:-1),serveY(i),4,Y);
             p.box(262,429,276,52,INK,16);p.text(localPair()?(server()+1)+"P  按 A / OK 发球":"左右调角  ·  OK 发球",400,455,22,W);
         }
         p.bead(x,y,14,0xffedbe);if(flash>0)p.star(x,y,flash*2,W);

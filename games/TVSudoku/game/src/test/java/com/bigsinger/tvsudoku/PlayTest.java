@@ -40,4 +40,18 @@ public class PlayTest {
             assertEquals(1,count(g));
         }
     }
+
+    @Test public void cancelAndRepeatedValuesDoNotCostEdits() throws Exception {
+        Play p=new Play();p.start(1,5);
+        int ix=p.cursor;
+        p.key(Game.A);p.key(Game.U);assertEquals(9,p.pick);
+        p.key(Game.D);assertEquals("取消",p.confirm);
+        p=(Play)Game.read(p.snapshot(),Play.class);
+        p.key(Game.A);assertFalse(p.panel);assertEquals(0,p.edits);
+        p.key(Game.A);p.touch(680,425,true);assertEquals(0,p.edits);
+        p.key(Game.A);p.key(Game.A);assertEquals(1,p.edits);
+        p.key(Game.A);p.key(Game.A);assertEquals(1,p.edits);
+        p.key(Game.A);p.touch(680,475,true);assertEquals(1,p.grid[ix]);
+        p.key(Game.A);p.touch(680,425,true);assertEquals(0,p.grid[ix]);assertEquals(2,p.edits);
+    }
 }

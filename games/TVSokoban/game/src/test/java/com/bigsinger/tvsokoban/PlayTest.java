@@ -6,6 +6,35 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlayTest {
+    @Test public void noDeadlockWarningOnAnyVerifiedRoute(){
+        for(int m=0;m<proof.length;m++){
+            Play p=new Play();p.start(4,9);p.room(m);
+            for(char c:proof[m].toCharArray()){
+                p.key(c-'0');
+                for(int i=0;i<p.boxes.length;i++)if(p.boxes[i])
+                    assertFalse("room "+m+" cell "+i,p.stuck(i));
+            }
+        }
+    }
+    @Test public void nonCornerWallTrapAndUndoSurviveRestore() throws Exception {
+        Play p=new Play();p.start(0,15);p.room(0);
+        Arrays.fill(p.boxes,false);p.boxes[25]=true;p.player=35;
+        assertFalse(p.stuck(25));p.key(Game.U);
+        assertTrue(p.stuck(15));assertTrue(p.note.contains("卡死"));
+        p=(Play)Game.read(p.snapshot(),Play.class);
+        assertTrue(p.stuck(15));p.key(Game.A);
+        assertFalse(p.stuck(25));assertTrue(p.boxes[25]);
+    }
+
+    @Test public void solidCrateSquareIsRecognisedEvenAwayFromEdges(){
+        Play p=new Play();p.start(0,27);p.room(0);
+        Arrays.fill(p.boxes,false);
+        p.boxes[46]=p.boxes[47]=p.boxes[56]=true;
+        assertFalse(p.stuck(46));
+        p.boxes[57]=true;assertTrue(p.stuck(46));
+        p.boxes[57]=false;assertFalse(p.stuck(46));
+    }
+
     @Test public void resumeAndReplay() throws Exception {
         for(int m=0;m<new Play().modes.length;m++){
             Play p=new Play();p.start(m,19);

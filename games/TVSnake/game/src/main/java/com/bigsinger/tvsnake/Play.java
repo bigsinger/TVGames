@@ -6,7 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
-    @Override public String guide(){return "按方向开始移动，提前转向，吃果实并避开身体。\n对战时给自己留出转弯空间。步数谜题里按 OK 可重试。";}
+    @Override public String guide(){return "按方向开始移动，提前转向，吃果实并避开身体。\n对战时给自己留出转弯空间。步数谜题撞墙不走，OK 重试本关。";}
     @Override public int instrument(){return PLUCK;}
     private static final long serialVersionUID=1;
     public Play(){
@@ -34,7 +34,7 @@ public final class Play extends Game {
         }
     }
     void board(){
-        Arrays.fill(wall,false);length=5;other=mode==3?4:0;dir=R;queued=0;cooldown=20;
+        notice=0;Arrays.fill(wall,false);length=5;other=mode==3?4:0;dir=R;queued=0;cooldown=20;
         ready=mode!=4;turns=0;second=gold=danger=-1;shield=mode==4?0:1;
         ttl=pop=chain=comboUntil=0;
         for(int i=0;i<length;i++)body[i]=COL*8+6-i;
@@ -80,8 +80,27 @@ public final class Play extends Game {
         }
         return pick;
     }
+    // 防撞拦下的是下一步。实际颈部仍在上一步的位置，不能把撞墙的方向当作蛇身方向。
+    int escapeMask(){
+        int mask=0;
+        for(int k=0;k<4;k++){
+            int cell=next(body[0],k);
+            if(free(cell,length-1,other))mask|=1<<k;
+        }
+        return mask;
+    }
     public void key(int k){
-        if(ready){ready=false;if(k==A)return;}
+        if(ready&&danger>=0){
+            if(k==A)return;
+            int mask=escapeMask();
+            if(mask!=0&&(mask&(1<<k))==0){fx(2);return;}
+            dir=k;queued=0;ready=false;danger=-1;
+            return;
+        }
+        if(ready){
+            if(k!=A&&(k+2)%4==dir)return;
+            ready=false;if(k==A)return;
+        }
         if(k==A){
             if(mode==4)board();
             else if(leaves>0&&slow==0){leaves--;slow=300;fx(8);hud();}
@@ -89,13 +108,42 @@ public final class Play extends Game {
         }
         int current=queued==0?dir:queue[queued-1];
         if((k+2)%4==current)return;
-        if(mode==4){dir=k;move();return;}
+        if(mode==4){
+            int cell=next(body[0],k);
+            if(!free(cell,length-(cell==food?0:1),0)){
+                msg(escapeMask()==0?"无路可走  ·  OK 重试本关":
+                        cell<0?"已到边界  ·  换个方向":wall[cell]?"前方是栅栏  ·  换个方向":"蛇身挡路  ·  换个方向");
+                fx(2);return;
+            }
+            notice=0;dir=k;move();
+            if(result==0&&turns>0&&minimumSteps()>budget)msg("剩余步数不足  ·  OK 重试本关");
+            return;
+        }
         if(k!=current&&queued<2)queue[queued++]=k;
     }
     public void touch(float x,float y,boolean first){
         if(!first)return;
         float u=x-(43+body[0]%COL*34),v=y-(48+body[0]/COL*34);
         key(abs(u)>abs(v)?u<0?L:R:v<0?U:D);
+    }
+    // 只在谜题走完一步时求静态最短路。忽略会移动的身体，保证提示步数不足时确实无解。
+    int minimumSteps(){
+        int[] cells=new int[SIZE],cost=new int[SIZE];
+        Arrays.fill(cost,-1);cells[0]=body[0];cost[body[0]]=0;
+        int end=1;
+        for(int i=0;i<end;i++){
+            int cur=cells[i];
+            if(cur==food)return cost[cur];
+            for(int k=0;k<4;k++){
+                int z=next(cur,k);
+                if(z<0||wall[z]||cost[z]>=0)continue;
+                cost[z]=cost[cur]+1;cells[end++]=z;
+            }
+        }
+        return SIZE;
+    }
+    @Override public String visibleState(){
+        return "head="+body[0]%COL+","+body[0]/COL+" turns="+turns+" ready="+ready;
     }
     int hunt(int playerNext){
         int best=-1,bestValue=Integer.MIN_VALUE;
@@ -225,8 +273,16 @@ public final class Play extends Game {
         if(other>0){int diff=rival[0]-rival[1];snake(p,rival,other,O,diff==1?R:diff==-1?L:diff>0?D:U);}
         if(slow>0)p.rect(24,621,752*slow/300f,6,B);
         if(ready){
-            p.box(166,528,468,58,INK,15);
-            p.text(danger>=0?"护盾拦截  ·  换个方向继续":"方向键出发  ·  蓝圈可防撞一次",400,556,23,danger>=0?Y:W);
+            int y=body[0]/COL>=12?114:556;
+            int mask=danger>=0?escapeMask():0;
+            if(danger>=0)for(int k=0;k<4;k++)if((mask&(1<<k))!=0){
+                int cell=next(body[0],k);
+                p.push(43+cell%COL*34,48+cell/COL*34,1,(k-2)*90);
+                p.line(-4,-7,4,0,4,W);p.line(-4,7,4,0,4,W);p.pop();
+            }
+            p.box(166,y-28,468,58,INK,15);
+            p.text(danger<0?"方向键出发  ·  蓝圈可防撞一次":
+                    mask!=0?"护盾拦截  ·  沿白箭头继续":"无路可走  ·  方向键结算",400,y,23,danger>=0?Y:W);
         }else if(chain>=2&&comboUntil>t)p.text("连吃 × "+chain,400,16,19,Y);
     }
     public void cover(P p){

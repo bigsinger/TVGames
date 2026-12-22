@@ -6,7 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
-    @Override public String guide(){return "在泥土中开路，石块只能横推。别让头顶的石头砸下来。\n集齐蓝晶后回升降机。走错可以撤销。";}
+    @Override public String guide(){return "在泥土中开路，石块只能横推。别让头顶的石头砸下来。\n集齐蓝晶后回升降机。避开红圈，OK 最多回退十二步。";}
     @Override public int instrument(){return STEEL;}
     private static final long serialVersionUID=1;
     public Play(){
@@ -30,15 +30,45 @@ public final class Play extends Game {
         " ...*....OOO.#O#....*.O.#OOO#....##O#.OOOO...*####OOO#.#......#O#O##....*.OOO.#.#O...#OO#.#.....*.O#O#O#*.....*.....E"
     };
     char[] b,old;int hero,gem,need,lives=3,delay,prev,prevGem,entry;boolean hurt;
+    // 保留旧存档的单步记录。更早的脚印只属于当前矿层、当前生命。
+    static final int UNDO_LIMIT=12;
+    static final class Footprint implements java.io.Serializable {
+        private static final long serialVersionUID=1;
+        final char[] map;
+        final int position,gems;
+        Footprint(char[] map,int position,int gems){
+            this.map=map;this.position=position;this.gems=gems;
+        }
+    }
+    ArrayList<Footprint> earlier;
+    int undoCount(){return old==null?0:1+(earlier==null?0:earlier.size());}
+    void remember(){
+        if(old!=null){
+            if(earlier==null)earlier=new ArrayList<>();
+            if(earlier.size()==UNDO_LIMIT-1)earlier.remove(0);
+            earlier.add(new Footprint(old,prev,prevGem));
+        }
+        old=b.clone();prev=hero;prevGem=gem;
+    }
+    void undo(){
+        if(old==null){msg("暂无可撤回的脚印");return;}
+        b=old;hero=prev;gem=prevGem;score=entry+gem*100;
+        if(earlier==null||earlier.isEmpty())old=null;
+        else{
+            Footprint f=earlier.remove(earlier.size()-1);
+            old=f.map;prev=f.position;prevGem=f.gems;
+        }
+        fx(0);
+    }
+    boolean danger(int i){
+        return i>=26&&b[i]!='#'&&b[i]!='E'&&b[i-13]==' '&&b[i-26]=='O';
+    }
     public void init(){keys="挖土或推石";confirm="撤一步";repeat=true;need=mode==0?4:mode==1?6:7;load();}
-    void load(){b=ROCK[mode*4+level-1].toCharArray();old=null;gem=hero=0;hurt=false;entry=score;}
+    void load(){b=ROCK[mode*4+level-1].toCharArray();old=null;earlier=null;gem=hero=0;hurt=false;entry=score;}
     int x(int i){return 40+i%13*60;}int y(int i){return 74+i/13*60;}
     public void key(int k){
         if(delay>0)return;
-        if(k==A){
-            if(old==null){msg("暂无可撤回的脚印");return;}
-            b=old;old=null;hero=prev;gem=prevGem;score=entry+gem*100;fx(0);return;
-        }
+        if(k==A){undo();return;}
         int dx=hero%13+DX[k],z=hero+DY[k]*13+DX[k];
         if(dx<0||dx>12||z<0||z>=117||b[z]=='#'){fx(2);return;}
         if(b[z]=='E'){
@@ -46,7 +76,7 @@ public final class Play extends Game {
             delay=50;hero=z;score+=250;fx(8);return;
         }
         if(b[z]=='O'&&(DY[k]!=0||dx+DX[k]<0||dx+DX[k]>12||b[z+DX[k]]!=' ')){fx(2);return;}
-        old=b.clone();prev=hero;prevGem=gem;
+        remember();
         if(b[z]=='O')b[z+DX[k]]='O';
         if(b[z]=='*'){gem++;score+=100;fx(4);}else fx(5);
         hero=z;b[z]=' ';
@@ -92,10 +122,13 @@ public final class Play extends Game {
             }else if(b[i]=='E'){
                 p.box(-26,-26,52,52,gem<need?O:G,6);p.text("出口",0,0,18,INK);
             }
+            if(i!=hero&&danger(i)){
+                p.ring(15,-15,13,3,F,INK);p.text("!",15,-15,19,W);
+            }
             if(hero==i){miner(p);if(hurt)p.star(0,0,28,F);}
             p.pop();
         }
-        p.text("红色三角标记悬石    ·    "+level+" / 4 层",400,608,21,Y);
+        p.text("红圈内有落石危险   ·   可撤 "+undoCount()+" 步   ·   "+level+" / 4 层",400,608,21,Y);
     }
     public void cover(P p){
         p.grad(0x603728,0x281825);

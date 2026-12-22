@@ -6,7 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
-    @Override public String guide(){return "水泡沿十字爆开，放好后马上拐弯躲避。水柱会引爆相邻水泡。\n木箱一次、铁箱两次，深色墙体不可破坏。铁箱掉护盾。\n被困时连按三次 OK。星星增加射程，加号增加水泡数量。";}
+    @Override public String guide(){return "水泡沿十字爆开，放好后马上拐弯躲避。水柱会引爆相邻水泡。\n木箱一次、铁箱两次，深色墙体不可破坏。铁箱掉护盾。\n连爆按最早的水泡预警。被困时连按三次 OK。星星加射程，加号加容量。";}
     @Override public int instrument(){return WATER;}
     private static final long serialVersionUID=1;
     public Play(){
@@ -63,6 +63,31 @@ public final class Play extends Game {
         }
     }
     public void touch(float u,float v,boolean first){if(first)key(toward(hero,u,v));}
+    // 倒计时只作预警，不改引信。后放的水泡也可能被更早的水泡连锁引爆。
+    transient int[] warning;
+    int[] warningTimes(){
+        if(warning==null)warning=new int[bomb.length];
+        System.arraycopy(bomb,0,warning,0,bomb.length);
+        for(int i=0;i<bomb.length;i++)if(bomb[i]>0)warnChain(i,warning[i]);
+        return warning;
+    }
+    private void warnChain(int i,int when){
+        for(int k=0;k<4;k++){
+            int z=i;
+            for(int r=0;r<reach;r++){
+                int u=near(z,k);
+                if(u==z||b[u]==1||b[u]==2||b[u]==STEEL_BOX||b[u]==DENT)break;
+                z=u;
+                if(bomb[z]>0){
+                    if(when<warning[z]){
+                        warning[z]=when;
+                        warnChain(z,when);
+                    }
+                    break;
+                }
+            }
+        }
+    }
     int blast(int i){
         bomb[i]=0;splash[i]=23;int count=0;
         for(int k=0;k<4;k++){
@@ -91,7 +116,7 @@ public final class Play extends Game {
         for(int i=0;i<165;i++)if(splash[i]>0)splash[i]--;
         for(int i=0;i<165;i++)if(bomb[i]>0&&--bomb[i]==0){
             int n=blast(i);boxes+=n;score+=n*n*20;fx(3);
-            if(mode==2&&n>=4){note="连爆 "+n+" 只木箱";end(true);return;}
+            if(mode==2&&n>=4){note="连爆 "+n+" 只箱子";end(true);return;}
         }
         boolean hit=splash[hero]>0;
         if(mode==1)for(int i=0;i<crabs.length;i++){
@@ -146,16 +171,17 @@ public final class Play extends Game {
             }
             p.pop();
         }
+        int[] due=warningTimes();
         for(int i=0;i<165;i++)if(bomb[i]>0){
             for(int d=0;d<4;d++){
                 int z=i;
                 for(int j=0;j<reach;j++){
                     int u=near(z,d);if(u==z||b[u]==1)break;
-                    p.line(x(z),y(z),x(u),y(u),8,bomb[i]<35?O:B);z=u;
+                    p.line(x(z),y(z),x(u),y(u),8,due[i]<35?O:B);z=u;
                     if(b[z]==2||b[z]==STEEL_BOX||b[z]==DENT||bomb[z]>0)break;
                 }
             }
-            p.bead(x(i),y(i),21+3*sinf(t*.27f),B);p.text(""+((bomb[i]+59)/60),x(i),y(i),23,INK);
+            p.bead(x(i),y(i),21+3*sinf(t*.27f),due[i]<35?O:B);p.text(""+((due[i]+59)/60),x(i),y(i),23,INK);
         }
         if(mode==1)for(int i:crabs)if(i>=0){
             p.oval(x(i),y(i),17,13,F);
@@ -164,7 +190,11 @@ public final class Play extends Game {
         p.at(x(hero)+(x(prev)-x(hero))*walk*.2f,y(hero)+(y(prev)-y(hero))*walk*.2f,1);
         if(trapped>0){p.ring(0,0,29,4,B,0x146e94);p.oval(-10,-17,6,4,W);}
         bot(p,guard>0?G:Y);p.pop();
-        p.text("护盾 "+shield+"    ·    水泡上限 "+capacity+"    ·    水花范围 "+reach+" 格",400,620,19,W);
+        if(trapped>0){
+            p.text("连按 OK 挣脱    "+taps+" / 3",276,620,21,W);
+            p.box(409,614,208,12,INK,5);
+            p.box(409,614,208*trapped/138f,12,trapped<48?F:Y,5);
+        }else p.text("护盾 "+shield+"    ·    水泡上限 "+capacity+"    ·    水花范围 "+reach+" 格",400,620,19,W);
     }
     public void cover(P p){
         p.grad(0x115f82,0x11325e);
