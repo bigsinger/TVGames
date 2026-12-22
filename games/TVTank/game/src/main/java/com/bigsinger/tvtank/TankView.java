@@ -243,8 +243,10 @@ final class TankView extends View {
         Driver owner=driver(LocalPlayers.TOUCH);
         if(key==ThumbInput.IDLE){owner.held=owner.tap=-1;owner.tapSteps=0;}
         else if (key>=0 && key<ThumbInput.OK) {
-            // 方向盘从左开始，战车朝向从上开始。
+            // 摇杆从左开始，战车朝向从上开始。
             owner.press((key+3)%4,LocalPlayers.TOUCH);
+            // 短划可能在两帧之间完成。只保留一次转向，不沿用遥控器点按的五帧微调。
+            owner.tapSteps=1;
         }
     }
 
@@ -315,6 +317,7 @@ final class TankView extends View {
                         (event.getY(i)-offsetY)/scale));
             }
         } else if (action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP) {
+            steer(pad.input.lastMove(id,x,y));
             int released=pad.input.release(id);
             if(released==ThumbInput.IDLE)owner.held=-1;
             if(released==ThumbInput.OK)owner.trigger=false;

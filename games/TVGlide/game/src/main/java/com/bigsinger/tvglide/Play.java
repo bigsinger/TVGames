@@ -6,7 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
-    @Override public String guide(){return "点上或 OK 向上喷气，松开下沉，按下可快速下潜。\n留意水流箭头，在逆流中调整高度。每一段都要收集足够星星。";}
+    @Override public String guide(){return "上推摇杆、按上键或 OK 喷气，松开下沉，向下快速下潜。\n留意水流箭头，在逆流中调整高度。每一段都要收集足够星星。";}
     @Override public int instrument(){return WATER;}
     private static final long serialVersionUID=1;
     public Play(){

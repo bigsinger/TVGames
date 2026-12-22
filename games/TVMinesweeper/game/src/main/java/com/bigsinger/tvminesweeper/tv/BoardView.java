@@ -509,10 +509,13 @@ public final class BoardView extends View {
                 steer(pad.input.move(event.getPointerId(n), (event.getX(n)-offsetX)/scale/1.5f,
                         (event.getY(n)-offsetY)/scale/1.5f));
             }
+            if (pad.input.steering()) invalidate();
             return true;
         }
         int i = event.getActionIndex(), id = event.getPointerId(i);
         if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP) {
+            steer(pad.input.lastMove(id, (event.getX(i)-offsetX)/scale/1.5f,
+                    (event.getY(i)-offsetY)/scale/1.5f));
             if (pad.input.release(id) == ThumbInput.IDLE) removeCallbacks(repeatDirection);
             if (id == cellPointer) {
                 cellPointer = -1;

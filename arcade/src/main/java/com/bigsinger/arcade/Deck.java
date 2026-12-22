@@ -466,6 +466,7 @@ final class Deck extends View {
         }
         int i=e.getActionIndex(),id=e.getPointerId(i);
         if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_POINTER_UP){
+            steer(pad.input.lastMove(id,(e.getX(i)-ox)/zoom,(e.getY(i)-oy)/zoom));
             if(pad.input.release(id)==ThumbInput.IDLE)steer(ThumbInput.IDLE);
             if(id==boardId){boardId=-1;game.releaseTouch();check();}
             invalidate();
@@ -498,7 +499,7 @@ final class Deck extends View {
         lastBack=0;
         float hudX=x+ox/zoom;
         if(hudX>=0&&hudX<226&&y>=0&&y<99){if(hudX<112)help();else down(5);return true;}
-        // 棋盘拖动和方向盘互斥，二者都能同时按 OK，抬指顺序不限。
+        // 棋盘拖动和摇杆互斥，二者都能同时按 OK，抬指顺序不限。
         if(boardId>=0&&x<pad.input.right()-98)return true;
         int k=pad.input.press(id,x,y);
         if(k==ThumbInput.OK)performClick();
@@ -656,7 +657,7 @@ final class Deck extends View {
         p.label(game.keys+"      OK  "+game.confirm,279,300,24,Game.Y,722);
         String[] hints=game.guide().split("\n");
         for(int i=0;i<hints.length&&i<3;i++)p.label(hints[i],279,355+44*i,23,W,722);
-        p.label("手机左手点按或滑动方向盘，右下按钮"+game.touchLabel()+"，可同时操作",279,495,21,SOFT,722);
+        p.label("手机左下滑动摇杆，松手回中。右下按钮"+game.touchLabel()+"，可同时操作",279,495,21,SOFT,722);
         p.box(278,546,724,62,a,14);
         p.text("OK  /  返回键  /  轻触关闭",640,577,23,INK);
     }

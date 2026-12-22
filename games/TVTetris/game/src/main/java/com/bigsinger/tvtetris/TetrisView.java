@@ -829,10 +829,13 @@ final class TetrisView extends View {
                 steer(pad.input.move(event.getPointerId(n), event.getX(n) / thumbUnit - offset,
                         (event.getY(n) - thumbTop) / thumbUnit));
             }
+            if (pad.input.steering()) invalidate();
             return true;
         }
         int i = event.getActionIndex(), id = event.getPointerId(i);
         if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP) {
+            steer(pad.input.lastMove(id, event.getX(i) / thumbUnit - offset,
+                    (event.getY(i) - thumbTop) / thumbUnit));
             if (pad.input.release(id) == ThumbInput.IDLE) steer(ThumbInput.IDLE);
             invalidate();
             return true;
@@ -919,7 +922,7 @@ final class TetrisView extends View {
         pauseAndSave();
         new android.app.AlertDialog.Builder(getContext())
                 .setTitle("俄罗斯方块 · 原版")
-                .setMessage("填满横行即可消除。左右移动，上键旋转，按下加速，快速连按两次下键直落。\n\n遥控器 OK 开始、暂停或继续。手机点右下旋转，点左上暂停。")
+                .setMessage("填满横行即可消除。左右移动，上键旋转，按下加速，快速连按两次下键直落。\n\n遥控器 OK 开始、暂停或继续。手机左下滑动摇杆，点右下旋转，点左上暂停。")
                 .setPositiveButton("知道了", null).show();
     }
 

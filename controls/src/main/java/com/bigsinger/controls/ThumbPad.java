@@ -3,15 +3,12 @@ package com.bigsinger.controls;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.RectF;
 import android.graphics.Typeface;
 
-/** 只绘制两组按键，不给棋盘加拦截触摸的覆盖层。 */
+/** 左侧浮动摇杆与右侧动作键，直接绘制在当前游戏的画布上。 */
 public final class ThumbPad {
     public final ThumbInput input=new ThumbInput();
     private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF edge=new RectF(-110,-110,110,110);
-    private final RectF orbit=new RectF(-76,-76,76,76);
     private static final int BASE=0xff0c1a30, FACE=0xff243f5f, WHITE=0xfff2f8ff;
     public static boolean useTouch(Configuration config){
         return (config.uiMode & Configuration.UI_MODE_TYPE_MASK)!=Configuration.UI_MODE_TYPE_TELEVISION
@@ -22,9 +19,14 @@ public final class ThumbPad {
         pen.setTypeface(Typeface.DEFAULT_BOLD);
         pen.setTextAlign(Paint.Align.CENTER);
     }
-
     private void disc(Canvas canvas,float radius,int color){
         pen.setStyle(Paint.Style.FILL);
+        pen.setColor(color);
+        canvas.drawCircle(0,0,radius,pen);
+    }
+    private void ring(Canvas canvas,float radius,float width,int color){
+        pen.setStyle(Paint.Style.STROKE);
+        pen.setStrokeWidth(width);
         pen.setColor(color);
         canvas.drawCircle(0,0,radius,pen);
     }
@@ -35,31 +37,34 @@ public final class ThumbPad {
         pen.setColor(color);
         canvas.drawText(text,0,y-(pen.ascent()+pen.descent())/2,pen);
     }
+    private void joystick(Canvas canvas,int accent){
+        boolean active=input.direction()!=ThumbInput.IDLE;
+        float dx=input.offsetX(),dy=input.offsetY();
+        canvas.save();
+        canvas.translate(input.baseX(),input.baseY());
+        disc(canvas,96,0xda0c1a30);
+        ring(canvas,91,3,input.steering()?accent:0xff516d8e);
+        ring(canvas,ThumbInput.TRAVEL,2,0xff304b69);
+        if(active){
+            pen.setStrokeCap(Paint.Cap.ROUND);
+            pen.setStrokeWidth(14);
+            pen.setColor(accent);
+            canvas.drawLine(0,0,dx,dy,pen);
+            disc(canvas,9,accent);
+        }
+        canvas.save();
+        canvas.translate(dx,dy);
+        disc(canvas,34,BASE);
+        disc(canvas,31,active?accent:FACE);
+        ring(canvas,30,3,active?WHITE:accent);
+        disc(canvas,9,active?BASE:accent);
+        canvas.restore();
+        if(!input.steering())label(canvas,"滑动控制",WHITE,19,121);
+        canvas.restore();
+    }
     public void draw(Canvas canvas,int accent,String action){
         accent|=0xff000000;
-        canvas.save();
-        canvas.translate(input.left(),ThumbInput.Y);
-        disc(canvas,118,BASE);
-        for(int i=0;i<4;i++){
-            boolean on=input.direction()==i;
-            pen.setStyle(Paint.Style.STROKE);
-            pen.setStrokeCap(Paint.Cap.BUTT);
-            pen.setStrokeWidth(70);
-            pen.setColor(on?accent:FACE);
-            canvas.drawArc(orbit,138,84,false,pen);
-            pen.setStrokeWidth(3);
-            pen.setColor(on?WHITE:0xff486785);
-            canvas.drawArc(edge,139,82,false,pen);
-            pen.setStrokeCap(Paint.Cap.ROUND);
-            pen.setColor(on?BASE:WHITE);
-            pen.setStrokeWidth(7);
-            canvas.drawLine(-67,-15,-83,0,pen);
-            canvas.drawLine(-83,0,-67,15,pen);
-            canvas.rotate(90);
-        }
-        disc(canvas,32,FACE);
-        disc(canvas,8,input.steering()?accent:0xff7797b2);
-        canvas.restore();
+        joystick(canvas,accent);
         canvas.save();
         canvas.translate(input.right(),ThumbInput.Y);
         disc(canvas,91,BASE);
