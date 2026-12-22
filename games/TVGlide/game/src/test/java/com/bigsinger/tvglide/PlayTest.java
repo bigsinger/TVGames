@@ -6,6 +6,18 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlayTest {
+    @Test public void finalCrashShowsCauseAndDoesNotGrantProtection(){
+        Play g=new Play();g.start(2,33);g.flying=true;
+        g.y=170;g.xx[0]=215;g.tick();
+        assertEquals(-1,g.result);assertEquals(0,g.guard);assertEquals(0,g.shield);
+        assertTrue(g.y<200);assertTrue(g.note.contains("门柱"));
+        assertEquals(0,g.score);assertEquals(0,g.pass);
+        g=new Play();g.start(2,33);g.flying=true;g.y=603;g.vy=5;g.tick();
+        assertTrue(g.note.contains("触底"));assertEquals(0,g.guard);
+        g=new Play();g.start(0,33);g.flying=true;g.y=170;g.xx[0]=215;g.tick();
+        assertEquals(0,g.result);assertEquals(2,g.shield);assertEquals(82,g.guard);
+        assertEquals(g.center(0),g.y,.001f);
+    }
     @Test public void collectibleWindowMatchesMovingStarAndProtection(){
         Play g=new Play();g.start(1,1);g.t=43;g.xx[0]=172;
         g.y=g.center(0)+40;assertTrue(g.collectible(0));

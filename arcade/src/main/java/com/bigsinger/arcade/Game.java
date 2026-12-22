@@ -43,6 +43,8 @@ public abstract class Game implements Serializable {
     public float engine(){return 0;}
     /** 仅描述屏幕上已公开的状态，供无障碍阅读和系统诊断。 */
     public String visibleState(){return "";}
+    /** 棋盘顶行或弹道信息占用顶部时，短提示改放在左侧，避免遮挡。 */
+    public boolean sideNotice(){return false;}
     public int instrument(){return CHIP;}
     /** 自带音效表中的关卡循环乐，-1 表示停止。 */
     public int music(){return -1;}

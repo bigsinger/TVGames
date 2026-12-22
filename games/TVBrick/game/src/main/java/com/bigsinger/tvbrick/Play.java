@@ -6,7 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
-    @Override public String guide(){return "左右接球，击中球板边缘可以打出斜线。\n开球前用上下调整角度，按 OK 发球。手机横拖移动球板。";}
+    @Override public String guide(){return "左右接球，击中球板边缘可以打出斜线。\n开球前用上下调整角度，按 OK 发球。手机横拖移动球板。\n板下黄三角提示落点，变绿表示对准。多球时先看最近一颗。";}
     @Override public int instrument(){return GLASS;}
     private static final long serialVersionUID=1;
     public Play(){
@@ -24,7 +24,10 @@ public final class Play extends Game {
     int[] bricks=new int[96];
     int remaining,life=3,combo,wide,contacts=12,core=12,cool;
     float bar=400,aim=.26f;
-    int width(){return wide>0?198:138;}
+    static final int PARTS=4,LEFT=18,RIGHT=782,HIT_TOP=563,HIT_END=575;
+    int widthAt(int frames){return wide>frames?198:138;}
+    int width(){return widthAt(0);}
+    boolean aligned(float x,int frames){return abs(x-bar)<widthAt(frames)/2+6;}
     float boss(){return 400+253*sinf(t*.021f);}
     float speed(){return min(6.35f,4.52f+level*.31f);}
     public void init(){
@@ -88,11 +91,11 @@ public final class Play extends Game {
         return true;
     }
     void travel(Ball b){
-        for(int part=0;part<4;part++){
-            b.x+=b.v*speed()/4;b.y+=b.w*speed()/4;
-            if(b.x<18||b.x>782){b.x=clip(b.x,18,782);b.v=-b.v;fx(0);}
+        for(int part=0;part<PARTS;part++){
+            b.x+=b.v*speed()/PARTS;b.y+=b.w*speed()/PARTS;
+            if(b.x<LEFT||b.x>RIGHT){b.x=clip(b.x,LEFT,RIGHT);b.v=-b.v;fx(0);}
             if(b.y<18){b.y=18;b.w=abs(b.w);fx(0);}
-            if(b.y>=563&&b.y<575&&b.w>0&&abs(b.x-bar)<width()/2+6){
+            if(b.y>=HIT_TOP&&b.y<HIT_END&&b.w>0&&aligned(b.x,0)){
                 float a=clip((b.x-bar)*2/width(),-1,1)*1.14f;
                 b.v=sinf(a);b.w=-cosf(a);b.y=562;combo=0;fx(2);
                 if(mode==3){
@@ -152,6 +155,58 @@ public final class Play extends Game {
         // 预览段比场地宽度短，至多遇到一次边墙。
         return x<18?36-x:x>782?1564-x:x;
     }
+    static final class Landing {
+        final float x;
+        final int frames;
+        final boolean ready;
+        Landing(float x,int frames,boolean ready){this.x=x;this.frames=frames;this.ready=ready;}
+    }
+    Landing landing(){
+        if(balls.isEmpty()||result!=0)return null;
+        int floor=mode==4?42+54+9:18;
+        for(int i=bricks.length-1;i>=0;i--)if(bricks[i]!=0){floor=84+i/12*32+26+9;break;}
+        // 出砖层后只可能撞侧墙。与 travel 一样逐小步截到墙边再折返，不修改实球。
+        int first=Integer.MAX_VALUE,frames=0;
+        float target=0;
+        boolean ready=false;
+        float speed=speed();
+        for(int i=balls.size()-1;i>=0;i--){
+            Ball b=balls.get(i);
+            if(b.w<=0||b.y<floor||b.y>=HIT_END)continue;
+            float x=b.x,y=b.y,dx=b.v*speed/PARTS,dy=b.w*speed/PARTS;
+            // 最斜回球从顶到底不足 300 帧，限制异常存档的预估开销。
+            boolean entering=true;
+            for(int n=1;n<=300*PARTS;n++){
+                x+=dx;y+=dy;
+                if(x<LEFT||x>RIGHT){x=clip(x,LEFT,RIGHT);dx=-dx;}
+                if(y<HIT_TOP)continue;
+                if(y>=HIT_END)break;
+                if(entering){
+                    if(n>=first)break;
+                    first=n;entering=false;
+                    frames=(n+PARTS-1)/PARTS;target=x;ready=false;
+                }
+                // 板边擦球可能稍晚接上，加宽倒计时在碰撞前递减。
+                int at=(n+PARTS-1)/PARTS;
+                if(aligned(x,at)){frames=at;target=x;ready=true;break;}
+            }
+        }
+        return frames==0?null:new Landing(target,frames,ready);
+    }
+    @Override public String visibleState(){
+        Landing hit=landing();
+        return "balls="+balls.size()+" bar="+round(bar)+" landing="+
+                (hit==null?"none":round(hit.x)+" eta="+hit.frames+" aligned="+hit.ready);
+    }
+    void drawLanding(P p){
+        Landing hit=landing();
+        if(hit==null)return;
+        float x=hit.x;
+        int color=hit.ready?G:Y;
+        p.poly(INK,x,596,x+15,617,x-15,617);
+        p.poly(color,x,600,x+10,614,x-10,614);
+        p.line(max(12,x-18),621,min(788,x+18),621,4,color);
+    }
     void grid(P p){
         p.grad(0x1a123e,0x092842);
         for(int j=-5;j<21;j++)p.line(400+(j-8)*23,366,400+(j-8)*86,650,2,0x233e66);
@@ -179,6 +234,7 @@ public final class Play extends Game {
         for(Ball b:loot){p.bead(b.x,b.y,17,b.v==0?M:O);p.text(b.v==0?"↔":"+",b.x,b.y,21,INK);}
         for(Ball d:dust)p.rect(d.x,d.y,6,6,Y);
         paddle(p,bar,572,width());
+        drawLanding(p);
         if(balls.isEmpty()){
             for(int j=1;j<12;j++)p.dot(previewX(18*j),556-cosf(aim)*18*j,3,B);
             p.bead(bar,556,10,W);

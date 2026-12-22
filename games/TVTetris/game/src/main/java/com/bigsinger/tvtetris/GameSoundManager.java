@@ -8,9 +8,15 @@ import android.media.SoundPool;
 final class GameSoundManager {
     private final int[] samples = new int[BlockSounds.CLIPS.length];
     private SoundPool pool;
+    final boolean muted;
+    private int played;
 
     @SuppressWarnings("deprecation")
     GameSoundManager(Context context) {
+        // 每次从模式页进入原版时读取同一份音效开关。原版棋盘与排行榜仍独立保存。
+        muted = context.getSharedPreferences(new Play().storage(), Context.MODE_PRIVATE)
+                .getBoolean("mute", false);
+        if (muted) return;
         try {
             pool = new SoundPool(4, AudioManager.STREAM_MUSIC, 0);
             for (int i=0; i<samples.length; i++) samples[i]=pool.load(context,BlockSounds.CLIPS[i],1);
@@ -18,6 +24,7 @@ final class GameSoundManager {
             release();
         }
     }
+    int played() { return played; }
     void rotate() { play(1); }
     void start() { play(10); }
     void pause() { play(11); }
@@ -32,6 +39,6 @@ final class GameSoundManager {
     private void play(int id) {
         if (pool==null || samples[id]==0) return;
         float volume=BlockSounds.GAIN[id];
-        pool.play(samples[id],volume,volume,1,0,1f);
+        if (pool.play(samples[id],volume,volume,1,0,1f) != 0) played++;
     }
 }

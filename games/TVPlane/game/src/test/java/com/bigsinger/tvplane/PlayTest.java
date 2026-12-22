@@ -6,6 +6,24 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlayTest {
+    @Test public void lastHitDoesNotGrantProtectionOrReactivatePulse(){
+        for(int mode=0;mode<3;mode++){
+            Play p=new Play();p.start(mode,11);
+            p.hp=1;p.kills=2;p.msg("警报");
+            p.shots.add(new Play.Unit(p.x,p.y,0,0,1,0));
+            p.tick();
+            assertEquals(-1,p.result);
+            assertEquals(0,p.hp);
+            assertEquals(0,p.shield);
+            assertEquals(0,p.notice);
+            assertEquals("装甲耗尽",p.detail);
+            assertTrue(p.note.contains(mode==2?"击破 2 艘旗舰":"击落 2 架"));
+            p.key(Game.A);
+            assertEquals(0,p.shield);
+            assertEquals(480,p.energy);
+        }
+    }
+
     @Test public void touchAndShieldAreIndependent(){
         Play p=new Play();p.start(0,1);
         float x=p.x;

@@ -365,7 +365,8 @@ final class TetrisView extends View {
     String state() {
         return "running=" + engine.isRunning() + " restored=" + restoredGame
                   + " score=" + engine.getScore() + " lines=" + engine.getLines()
-                  + " rotation=" + engine.getRotation();
+                  + " rotation=" + engine.getRotation()
+                  + " muted=" + soundEffects.muted + " audio=" + soundEffects.played();
     }
 
     private void announce(String message) {

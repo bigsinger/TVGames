@@ -73,14 +73,17 @@ public final class Play extends Game {
         drift=a%2==0?-1:1;tween=9;rolling=i;
         car[i]+=(a%2==0?1:-1)*axis[i];cur=car[i];pick=-1;fx(0);
     }
+    void selectCar(int next){
+        if(pick!=next){pick=next;fx(0);}
+    }
     public void key(int k){
         if(delay>0)return;
         if(k==A){
-            if(pick>=0)pick=-1;
-            else if(at(cur)<0)undo();else pick=at(cur);
+            if(pick>=0)selectCar(-1);
+            else if(at(cur)<0)undo();else selectCar(at(cur));
         }else if(pick<0)cur=next(cur,k);
         else if((axis[pick]==1)==(k%2==0))slide(pick,k<2?-1:1);
-        else pick=-1;
+        else selectCar(-1);
     }
     public void touch(float u,float v,boolean first){
         if(!first||delay>0)return;
@@ -88,7 +91,7 @@ public final class Play extends Game {
         int z=hit(u,v);if(z<0)return;
         if(pick>=0&&(axis[pick]==1?z/6==car[pick]/6:z%6==car[pick]%6)&&at(z)!=pick)
             slide(pick,z<car[pick]?-1:1);
-        else{cur=z;pick=at(z)==pick?-1:at(z);}
+        else{cur=z;selectCar(at(z)==pick?-1:at(z));}
     }
     public void step(){
         if(tween>0)tween--;

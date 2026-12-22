@@ -6,6 +6,18 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlayTest {
+    @Test public void selectingWithOkOrTouchGivesFeedbackWithoutSpendingAMove(){
+        Play g=new Play();g.start(0,21);
+        int c=g.cur;
+        g.key(Game.A);assertEquals(0,g.pick);assertEquals(0,g.sound);
+        g.sound=-1;g.touch(g.x(c),g.y(c),true);
+        assertEquals(-1,g.pick);assertEquals(0,g.sound);
+        g.sound=-1;g.touch(g.x(c+1),g.y(c+1),true);
+        assertEquals(0,g.pick);assertEquals(0,g.sound);
+        assertTrue(g.trail.isEmpty());
+        g.key(Game.R);assertEquals(5,g.sound);assertEquals(1,g.trail.length());
+        g.key(Game.R);assertEquals(2,g.sound);assertEquals(1,g.trail.length());
+    }
     @Test public void highlightedMovesAgreeWithVehicleBoundsAcrossAllLots(){
         for(int i=0;i<15;i++){
             Play g=new Play();g.start(i/5,22);g.level=i%5+1;g.load();

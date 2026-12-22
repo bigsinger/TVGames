@@ -54,6 +54,19 @@ public class GameEngineTest {
     }
 
     @Test
+    public void rescueCapsAnOversizedOpeningEvenWhenEveryShuffleRepeats() {
+        Random repeated = new Random(0) {
+            @Override public int nextInt(int bound) { return 0; }
+        };
+        GameEngine game = new GameEngine(GameEngine.Difficulty.BEGINNER, repeated);
+        assertEquals(4, game.openRescueCell(8, 8));
+        assertEquals(GameEngine.State.PLAYING, game.getState());
+        assertEquals(10, countMines(game));
+        assertAdjacentNumbers(game);
+        assertNotNull(GameEngine.restore(game.serialize()));
+    }
+
+    @Test
     public void injectedRandomReproducesBoard() {
         GameEngine first = new GameEngine(GameEngine.Difficulty.CHALLENGE, new Random(1234));
         GameEngine second = new GameEngine(GameEngine.Difficulty.CHALLENGE, new Random(1234));

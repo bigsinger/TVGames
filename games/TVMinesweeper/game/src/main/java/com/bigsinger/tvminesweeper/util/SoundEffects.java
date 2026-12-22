@@ -42,6 +42,7 @@ public final class SoundEffects {
     private SoundPool soundPool;
     private boolean enabled = true;
     private boolean paused;
+    private int played;
     private long lastMoveMillis = -MOVE_INTERVAL_MILLIS;
 
     /** 异步加载音频；尚未加载或音频设备不可用时直接略过播放。 */
@@ -105,10 +106,14 @@ public final class SoundEffects {
             }
             int stream = soundPool.play(samples[event], volume, volume, priority, 0, 1.0f);
             playingStreams[event] = stream;
+            if (stream != 0) played++;
         } catch (RuntimeException exception) {
             Log.w(TAG, "Unable to play sound effect", exception);
         }
     }
+
+    /** 当前页面成功启动的声音流次数，供 Activity 状态检查。 */
+    public synchronized int played() { return played; }
 
     /** 进入后台时暂停播放器并清除当前提示音，防止恢复时重播旧提示。 */
     public synchronized void pause() {

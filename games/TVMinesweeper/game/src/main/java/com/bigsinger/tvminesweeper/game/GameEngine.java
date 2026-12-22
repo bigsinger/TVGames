@@ -8,6 +8,9 @@ public final class GameEngine {
     private static final String SAVE_VERSION = "TVM3";
     private static final int SAVE_PART_COUNT = 9;
     private static final int MAX_SAVE_LENGTH = 600;
+    /** 九十秒营救需要翻开的安全格数量。 */
+    public static final int RESCUE_GOAL = 50;
+    private static final int RESCUE_CANDIDATES = 64;
     private static final int MINE_BIT = 1;
     private static final int OPENED_BIT = 2;
     private static final int FLAGGED_BIT = 4;
@@ -152,6 +155,15 @@ public final class GameEngine {
      * 首次翻开时才生成雷区，保证该格和周围八格安全；已翻开、插旗或越界时无操作。
      */
     public int openCell(int row, int col) {
+        return openCell(row, col, false);
+    }
+
+    /** 营救新局只在首次有效翻开时选图。之后按普通棋盘规则展开。 */
+    public int openRescueCell(int row, int col) {
+        return openCell(row, col, true);
+    }
+
+    private int openCell(int row, int col, boolean rescue) {
         if (isFinished() || !isInside(row, col)) {
             return 0;
         }
@@ -162,7 +174,8 @@ public final class GameEngine {
         }
         if (state == State.READY) {
             firstOpenedIndex = index;
-            generateMines(row, col);
+            if (rescue) generateRescueMines(row, col);
+            else generateMines(row, col, false);
             state = State.PLAYING;
         }
         int before = openedCount;
@@ -325,18 +338,85 @@ public final class GameEngine {
         return state == State.WON || state == State.LOST;
     }
 
-    private void generateMines(int safeRow, int safeCol) {
+    /** 只在临时棋盘推演。雷数已在开局显示，玩家预插的旗帜也不能随选图改变。 */
+    private void generateRescueMines(int row, int col) {
+        GameEngine best = null;
+        int bestProgress = 0;
+        for (int i = 0; i < RESCUE_CANDIDATES; i++) {
+            GameEngine trial = new GameEngine(difficulty, random, mineCount, layout);
+            int first = trial.openCell(row, col);
+            if (first > 24) continue;
+            trial.deduceRescue();
+            if (trial.openedCount >= RESCUE_GOAL && first >= 12) {
+                best = trial;
+                break;
+            }
+            if (trial.openedCount > bestProgress) {
+                bestProgress = trial.openedCount;
+                best = trial;
+            }
+        }
+        if (best == null) {
+            generateMines(row, col, true);
+            return;
+        }
+        for (int i = 0; i < cells.length; i++) {
+            cells[i].mine = best.cells[i].mine;
+            cells[i].adjacentMines = best.cells[i].adjacentMines;
+        }
+    }
+
+    /** 只读公开的数字。未开格数等于数字时插旗，旗数已足时用快开，直到无法再推。 */
+    private void deduceRescue() {
+        int before;
+        do {
+            before = openedCount + flagCount;
+            for (int i = 0; i < cells.length && openedCount < RESCUE_GOAL; i++) {
+                Cell clue = cells[i];
+                if (!clue.opened || clue.adjacentMines == 0) continue;
+                int row = i / cols, col = i % cols;
+                int covered = 0, flags = 0;
+                for (int r = row - 1; r <= row + 1; r++) {
+                    for (int c = col - 1; c <= col + 1; c++) {
+                        Cell neighbor = getCell(r, c);
+                        if (neighbor == null || neighbor.opened) continue;
+                        covered++;
+                        if (neighbor.flagged) flags++;
+                    }
+                }
+                if (covered == flags) continue;
+                if (flags == clue.adjacentMines) {
+                    chord(row, col);
+                } else if (covered == clue.adjacentMines) {
+                    for (int r = row - 1; r <= row + 1; r++) {
+                        for (int c = col - 1; c <= col + 1; c++) {
+                            Cell neighbor = getCell(r, c);
+                            if (neighbor != null && !neighbor.opened && !neighbor.flagged) toggleFlag(r, c);
+                        }
+                    }
+                }
+            }
+        } while (openedCount < RESCUE_GOAL && openedCount + flagCount > before);
+    }
+
+    private void generateMines(int safeRow, int safeCol, boolean guardOpening) {
         int[] candidates = new int[cells.length];
-        int candidateCount = 0;
+        int candidateCount = 0, remaining = mineCount;
         for (int row = 0; row < rows; row++) {
             for (int col = 0; col < cols; col++) {
-                if (Math.abs(row - safeRow) > 1 || Math.abs(col - safeCol) > 1) {
+                int dy = Math.abs(row - safeRow), dx = Math.abs(col - safeCol);
+                if (dy <= 1 && dx <= 1) continue;
+                // 候选全部过大时，在四个正方向相距两格处布雷，限制连片展开。
+                if (guardOpening && dy + dx == 2) {
+                    cells[indexOf(row, col)].mine = true;
+                    remaining--;
+                } else {
                     candidates[candidateCount++] = indexOf(row, col);
                 }
             }
         }
         // 部分 Fisher-Yates 洗牌，固定运行次数，避免拒绝采样的无界重试。
-        for (int placed = 0; placed < mineCount; placed++) {
+        for (int placed = 0; placed < remaining; placed++) {
             int selected = placed + random.nextInt(candidateCount - placed);
             int mineIndex = candidates[selected];
             candidates[selected] = candidates[placed];

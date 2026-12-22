@@ -6,6 +6,20 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class PlayTest {
+    @Test public void touchSelectionSoundsLikeOkAndDragDoesNotRepeat(){
+        Play g=new Play();g.start(0,21);
+        g.key(Game.A);int selected=g.sound;
+        g.key(Game.A);int released=g.sound;
+        g.sound=-1;g.touch(g.x(g.cur),g.y(g.cur),true);
+        assertTrue(g.picked);assertEquals(selected,g.sound);
+        g.sound=-1;g.touch(g.x(g.cur),g.y(g.cur),false);
+        assertTrue(g.picked);assertEquals(-1,g.sound);
+        g.touch(g.x(g.cur),g.y(g.cur),true);
+        assertFalse(g.picked);assertEquals(released,g.sound);
+        g.touch(g.x(g.cur),g.y(g.cur),true);
+        g.touch(g.x(g.cur+1),g.y(g.cur),true);
+        assertEquals(1,g.sound);
+    }
     @Test public void resumeAndReplay() throws Exception {
         for(int m=0;m<new Play().modes.length;m++){
             Play p=new Play();p.start(m,19);

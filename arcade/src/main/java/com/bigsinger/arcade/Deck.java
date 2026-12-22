@@ -222,7 +222,9 @@ final class Deck extends View {
         if(id<0||muted)return;
         long now=SystemClock.uptimeMillis();
         long interval=now-lastSound[id];
-        if(interval<(id==3?115:id==4||id==8?135:48))return;
+        // 连续微调车道时让一次轮胎摩擦声自然衰减，避免密集切片盖过引擎。
+        int spacing=motorGame()&&page==PLAY&&id==0?145:id==3?115:id==4||id==8?135:48;
+        if(interval<spacing)return;
         lastSound[id]=now;
         if(customAudio){
             float volume=host.soundGain(id);
@@ -236,7 +238,12 @@ final class Deck extends View {
         if(remix){
             gain*=id>=6?.65f:id==0?.67f:.79f;
             if(motorGame()&&id==0&&page!=PLAY){if(audio.play(sounds[10],.19f,.19f,1,0,1.2f)!=0)played++;return;}
-            if(motorGame()&&id==0)gain=.36f;
+            if(motorGame()){
+                if(id==0){gain=.29f;rate*=.88f+.17f*Math.min(1f,game.engine());}
+                // 擦身得分和远距离超车共用声源，用更近、更亮的掠过声提示得分。
+                if(id==2)rate*=1.14f;
+                if(id==9)rate*=.90f;
+            }
             if(id==8&&interval<1000)rate=1.12246f;
         }
         if(audio.play(sounds[id],gain,gain,id==6||id==7?4:id>=3?2:1,0,rate)!=0)played++;
@@ -381,7 +388,13 @@ final class Deck extends View {
             else host.finish();
         }else switch(focus){
             case 0:change(PLAY);break;
-            case 1:muted=!muted;prefs.edit().putBoolean("mute",muted).apply();invalidate();break;
+            case 1:
+                muted=!muted;
+                // 连同暂停提示、通关和弦的尾音一起停止，重新开启时不回放旧音。
+                if(muted){stopMusic();stopMotor();audio.autoPause();}
+                else play(0);
+                prefs.edit().putBoolean("mute",muted).apply();
+                invalidate();break;
             case 2:change(RESET);break;
             case 3:if(save()){prefs.edit().putBoolean("resume",false).apply();change(MENU);}break;
             case 4:if(save())host.finish();break;
@@ -608,6 +621,16 @@ final class Deck extends View {
         String summary=preview(focus);
         if(!summary.isEmpty())p.word("续玩  "+summary,1215,footer,20,W,326,1);
     }
+    private void noticeCard(float x,float y,float w){
+        p.box(x-w/2,y-27,w,54,0x353044,11);
+        String msg=game.note;
+        if(msg.length()<=8){p.word(msg,x,y,23,Game.Y,w-12,0);return;}
+        int cut=(msg.length()+1)/2;
+        int comma=msg.indexOf('，');
+        if(comma>=3&&Math.abs(comma+1-cut)<=2)cut=comma+1;
+        p.word(msg.substring(0,cut).trim(),x,y-12,20,Game.Y,w-12,0);
+        p.word(msg.substring(cut).trim(),x,y+12,20,Game.Y,w-12,0);
+    }
     private void playfield(Canvas c){
         int a=game.color;
         // 固定世界坐标，按可用高度等比放大。边缘延续场景底色，碰撞和触控共用逆变换。
@@ -617,7 +640,8 @@ final class Deck extends View {
         c.save();c.translate(fieldX,fieldY);c.scale(scale,scale);
         c.clipRect(-1500,0,2300,640);
         p.extend=true;game.paint(p);p.extend=false;
-        if(game.notice>0){
+        boolean sideNote=game.notice>0&&game.sideNotice();
+        if(game.notice>0&&!sideNote){
             p.box(133,14,534,43,INK,19);p.word(game.note,400,35,21,Game.Y,512,0);
         }
         c.restore();
@@ -637,8 +661,9 @@ final class Deck extends View {
             p.rect(31,184,193,2,0x2c4562);
             p.label("第 "+game.level+" 关",32,212,20,SOFT,98);
             p.word(clock(game.t),224,212,20,SOFT,91,1);
-            p.label(""+value,31,254,32,Game.Y,192);
-            p.label("最佳  "+Math.max(best,game.displayScore()),32,293,18,SOFT,191);
+            p.label(""+value,31,sideNote?244:254,32,Game.Y,192);
+            if(sideNote)noticeCard(128,289,204);
+            else p.label("最佳  "+Math.max(best,game.displayScore()),32,293,18,SOFT,191);
             p.label(game.status,32,334,22,W,191);
             p.label(game.detail,32,371,20,a,191);
             c.restore();
@@ -655,7 +680,8 @@ final class Deck extends View {
         p.label("第 "+game.level+" 关",35,388,23,a,170);
         p.label(game.status,35,444,23,W,173);
         p.label(game.detail,35,486,21,SOFT,173);
-        p.label(clock(game.t),35,557,29,W,170);
+        p.label(clock(game.t),35,sideNote?530:557,29,W,170);
+        if(sideNote)noticeCard(120,582,184);
         p.box(29,622,182,62,0x223a58,14);
         p.word("OK  "+game.confirm,120,653,21,a,168,0);
     }

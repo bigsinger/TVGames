@@ -43,8 +43,13 @@ public final class Play extends Game {
     }
     void crash(float cy){
         if(guard>0)return;
-        fx(3);guard=82;y=cy;vy=0;
-        if(--shield==0){note="穿过 "+pass+" 道门";end(false);}
+        fx(3);
+        // 终局保留撞击位置，避免把最后一次受击画成成功穿门。
+        if(--shield==0){
+            note=(y<25?"撞到上沿":y>605?"触底":"撞到门柱")+"  ·  穿过 "+pass+" 道门";
+            end(false);return;
+        }
+        guard=82;y=cy;vy=0;
     }
     public void step(){
         if(spark>0)spark--;
@@ -56,6 +61,7 @@ public final class Play extends Game {
         for(int i=0;i<3&&result==0;i++){
             xx[i]-=speed;float delta=abs(y-center(i));
             if(abs(xx[i]-172)<53&&delta>gap()-20)crash(center(i));
+            if(result!=0)break;
             if(collectible(i)){
                 got[i]=true;spark=23;stars++;collected++;score+=100;fx(4);
                 if(stars==quota()){

@@ -7,6 +7,7 @@ import static java.lang.Math.*;
 
 public final class Play extends Game {
     @Override public String guide(){if(mode==3)return "先选己方棋子，再选亮点落子。红方先行，从右侧一路起算。\n最右列再按右，进入棋谱。上下翻页，左或 OK 回棋盘。\n终局左右逐手复盘。";return "先选电脑难度。跟随棋盘亮点选落点，选中的棋子再按一次可取消。\n围棋在顶行再按上可停手。飞行棋全员待飞可掷三次，1 或 6 起飞。\n终局可用左右逐手复盘。";}
+    @Override public boolean sideNotice(){return true;}
     @Override public int instrument(){return WOOD;}
     private static final long serialVersionUID=1;
     public Play(){
@@ -162,8 +163,10 @@ public final class Play extends Game {
         }
         return pick;
     }
-    void record(int i){
-        last=i;flash=34;count++;positions.add(board.clone());selected=-1;passFocus=false;promote=-1;fx(5);
+    void record(int i){record(i,false);}
+    void record(int i,boolean capture){
+        last=i;flash=34;count++;positions.add(board.clone());selected=-1;passFocus=false;promote=-1;
+        fx(capture?3:5);
     }
     void next(boolean again){
         if(!again)turn=3-turn;
@@ -173,11 +176,11 @@ public final class Play extends Game {
     void royalMove(int f,int z,int promotion){
         Royal r=chess();int s=turn==1?1:-1;
         if(!r.legal(board,f,z,s)){msg("此处不能落子");fx(2);return;}
-        boolean take=board[z]!=0;
+        // 合法的国际象棋兵斜走必然吃子，吃过路兵时落点本身为空。
+        boolean take=board[z]!=0||(!r.east&&abs(board[f])==Royal.P&&f%w!=z%w);
         quiet=take||abs(board[f])==Royal.P?0:quiet+1;
-        board=r.moved(board,f,z,promotion);record(z);
+        board=r.moved(board,f,z,promotion);record(z,take);
         slideFrom=f;slide=12;
-        if(take)fx(3);
         boolean check=r.check(board,-s);
         if(r.moves(board,-s,null)==0){finish(check||mode==3?turn:0,check?"将死":"困毙");return;}
         int times=0;
@@ -190,19 +193,21 @@ public final class Play extends Game {
             }
             if(major==0&&minor<=1){finish(0,"子力不足");return;}
         }
-        if(check){msg("将军");fx(8);}else if(take)fx(2);
+        if(check){msg("将军");fx(8);}
         next(false);
     }
     void place(int z){
         if(mode==4){
+            int taken=0;
             if(z<0){passes++;msg(turn==1?"黑方停手":"白方停手");}
             else{
                 int[] a=new Territory().place(board,z,turn,previous());
                 if(a==null){msg("此处不能落子，检查气与劫");fx(2);return;}
                 int was=stones(3-turn);board=a;passes=0;
-                if(was>stones(3-turn))msg("提走 "+(was-stones(3-turn))+" 子");
+                taken=was-stones(3-turn);
+                if(taken>0)msg("提走 "+taken+" 子");
             }
-            record(z);
+            record(z,taken>0);
             if(passes>=2||stones(1)+stones(2)==81){
                 float margin=new Territory().score(board)-6.5f;
                 finish(margin>0?1:2,"胜 "+abs(margin)+" 目");return;

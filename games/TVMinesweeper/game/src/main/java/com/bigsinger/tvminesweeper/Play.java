@@ -8,7 +8,11 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
-    @Override public String guide(){return "数字是周围八格中地雷的数量。确定有雷就插旗。\n快速按两次 OK 翻开安全格。手机可直接点方格。";}
+    @Override public String guide(){
+        return "数字是周围八格中地雷的数量。确定有雷就插旗。\n快速按两次 OK 翻开安全格。手机可直接点方格。"
+                +(mode==4?"\n核对旗数后双击数字，可一次展开周围的安全格。":"");
+    }
+    @Override public boolean sideNotice(){return true;}
     @Override public int instrument(){return STEEL;}
     private static final long serialVersionUID=1;
     public Play(){
@@ -22,12 +26,15 @@ public final class Play extends Game {
     int x,y,difficulty,seed,elapsed,day,submit,opened;
     transient int pending;
     boolean choosing;
+    // 老档缺少此字段时为 false，连尚未首翻的旧局也保留原随机序列。
+    boolean limitedRescueOpening;
     transient GameEngine mine;
     String saved;
     public void init(){
         repeat=true;keys="单击插旗 · 双击翻开";confirm="插旗 / 翻开";
         Calendar c=Calendar.getInstance();day=c.get(Calendar.YEAR)*1000+c.get(Calendar.DAY_OF_YEAR);
         seed=mode==2?day:rand(2000000000);
+        limitedRescueOpening=mode==4;
         difficulty=mode==2?1:0;choosing=mode==0;setup();
     }
     void setup(){
@@ -52,7 +59,7 @@ public final class Play extends Game {
     public void resetInput(){pending=0;}
     void hud(){
         if(choosing){status="选择难度";detail=NAMES[difficulty];confirm="确认难度";return;}
-        status=mode==4?"营救 "+min(50,opened)+" / 50":"余雷 "+(mine.getMineCount()-mine.getFlagCount());
+        status=mode==4?"营救 "+min(GameEngine.RESCUE_GOAL,opened)+" / "+GameEngine.RESCUE_GOAL:"余雷 "+(mine.getMineCount()-mine.getFlagCount());
         detail=mode==4?"倒计时 "+clock(5459-elapsed):"已翻开 "+mine.getOpenedCount();
         confirm=submit==1?"确认提交":"插旗 / 翻开";
     }
@@ -65,7 +72,8 @@ public final class Play extends Game {
                 if(number==0||around(y,x,false)==0){msg("周围没有可展开的格子");return;}
                 if(flags!=number){msg("周围有 "+flags+" 面旗，需 "+number+" 面才能展开");return;}
                 mine.chord(y,x);
-            }else mine.openCell(y,x);
+            }else if(limitedRescueOpening)mine.openRescueCell(y,x);
+            else mine.openCell(y,x);
         }else if(!mine.toggleFlag(y,x)){
             if(mode==1&&mine.getFlagCount()==mine.getMineCount()){
                 submit=1;msg("OK 提交标记   ·   移动可取消");hud();
@@ -73,11 +81,13 @@ public final class Play extends Game {
             return;
         }
         notice=0;
-        fx(mine.getOpenedCount()>opened?5:0);
+        // 插旗用短敲击，撤旗用轻点音，翻开仍沿用原来的低音。
+        if(open)fx(mine.getOpenedCount()>opened?5:0);
+        else fx(target.isFlagged()?2:0);
         opened=mine.getOpenedCount();score=opened*(difficulty+1)*10;
         saved=mine.serialize();hud();
         if(mine.getState()==GameEngine.State.LOST){note="触发地雷";end(false);}
-        else if(mine.getState()==GameEngine.State.WON||mode==4&&opened>=50){
+        else if(mine.getState()==GameEngine.State.WON||mode==4&&opened>=GameEngine.RESCUE_GOAL){
             note="安全区域已确认";score+=max(50,1000-elapsed/60);end(true);
         }else if(mode==1&&mine.getFlagCount()==mine.getMineCount()){
             submit=1;msg("OK 提交标记   ·   移动可取消");hud();
@@ -121,7 +131,10 @@ public final class Play extends Game {
         if(proof==2)return "旗对则此格有雷";
         return "观察相邻数字";
     }
-    public String visibleState(){return "cursor="+x+","+y+" opened="+opened;}
+    public String visibleState(){
+        return "cursor="+x+","+y+" opened="+opened+
+                (mine==null?"":" flags="+mine.getFlagCount()+" mines="+mine.getMineCount());
+    }
     public void key(int k){
         restore();
         if(choosing){

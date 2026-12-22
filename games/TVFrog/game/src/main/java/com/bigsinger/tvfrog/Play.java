@@ -6,7 +6,7 @@ import static com.bigsinger.arcade.P.*;
 import static java.lang.Math.*;
 
 public final class Play extends Game {
-    @Override public String guide(){return "方向键跳一格，OK 也能向前跳。绿色箭头表示落脚处暂时安全。\n在水面必须踩住浮台，靠近岸边时注意漂移。";}
+    @Override public String guide(){return "方向键跳一格，OK 向前跳。绿箭头表示适合起跳。\n橙色双箭头表示时机将过，横杠表示先别向前。\n在水面必须踩住浮台，靠近岸边时注意漂移。";}
     @Override public int instrument(){return WATER;}
     private static final long serialVersionUID=1;
     public Play(){
@@ -15,16 +15,27 @@ public final class Play extends Game {
               new String[]{"穿过公路和河道到达北岸","踩浮叶横渡莲池，点亮三朵花","躲列车、跳浮冰，120 秒过河三次"});
     }
 
-    static final int JUMP_TICKS=8;
+    static final int JUMP_TICKS=8,WARNING_TICKS=18;
+    static final int HIDDEN=0,WAIT=1,OPEN=2,CLOSING=3;
+    int hop; // 方向值加一，旧档缺少方向时为零。
     float x=400;int row=8,hearts=4,jump,cool,reached;boolean[] flower=new boolean[3];
     int y(int r){return 48+68*r;}
     boolean water(int r){return r>0&&r<8&&r!=4&&(mode==1||r<4);}
     float speed(int r){return (mode==1?.79f:mode==2&&r>4?1.32f:1)* (r%2==0?1:-1)*(.67f+(r*5%4)*.24f+min(2,level-1)*.13f+(mode==2?.28f:0));}
-    float offset(int r){return (r*131+t*speed(r))%360;}
-    float distance(float u,int r){return abs(u-offset(r)-360*round((u-offset(r))/360));}
-    boolean safe(float u,int r){return r==4||r==8||r==0||(water(r)?distance(u,r)<=103:distance(u,r)>=(mode==2?91:64));}
+    float offset(int r){return offsetAt(r,t);}
+    float offsetAt(int r,int frame){return (r*131+frame*speed(r))%360;}
+    float distanceAt(float u,int r,int frame){
+        float d=u-offsetAt(r,frame);
+        return abs(d-360*round(d/360));
+    }
+    boolean safe(float u,int r){return safeAt(u,r,t);}
+    boolean safeAt(float u,int r,int frame){
+        if(r==4||r==8||r==0)return true;
+        float d=distanceAt(u,r,frame);
+        return water(r)?d<=103:d>=(mode==2?91:64);
+    }
     public void init(){keys="四向跳跃";confirm="向前跳";}
-    void back(){x=400;row=8;cool=32;jump=0;}
+    void back(){x=400;row=8;cool=32;jump=hop=0;}
     void miss(){
         msg(mode==1?"看准浮叶，等待绿箭头":mode==2?"避开列车，看准浮冰":row>4?"留意来车  ·  等待绿箭头":"看准木筏再跳");back();fx(3);if(--hearts==0){status="爱心 × 0";note="未能过河";end(false);}
     }
@@ -43,10 +54,10 @@ public final class Play extends Game {
             level++;back();return;
         }
         row=r;x=u;jump=JUMP_TICKS;fx(9);
-        if(!safe(x,row))miss();
+        if(!safe(x,row))miss();else hop=k+1;
     }
     public void step(){
-        if(cool>0)cool--;if(jump>0)jump--;
+        if(cool>0)cool--;if(jump>0&&--jump==0)hop=0;
         if(water(row))x+=speed(row);
         if(x<16||x>784||!safe(x,row))miss();
         status="爱心 × "+hearts;detail=mode==2?"余 "+clock(7200-t):"到达 "+reached+" 次";
@@ -56,19 +67,70 @@ public final class Play extends Game {
         if(!first)return;u-=x;v-=y(row);key(abs(u)>abs(v)?u<0?L:R:v>24?D:U);
     }
     boolean landing(int r){
-        if(x<20||x>780||jump>0||cool>0)return false;
+        return jump==0&&cool==0&&landingAt(x,r,0);
+    }
+    boolean landingAt(float u,int r,int delay){
+        if(u<20||u>780)return false;
         if(r==0){
-            int slot=round((x-160)/240);
-            return mode!=1||slot>=0&&slot<3&&!flower[slot]&&abs(x-160-slot*240)<=64;
-        }
-        if(water(r)){
-            // 落脚后至少要撑过跳跃冷却，下一跳还得在允许出发的范围内。
-            float after=x+speed(r)*JUMP_TICKS;
-            return distance(x,r)<97&&after>=20&&after<=780;
+            int slot=round((u-160)/240);
+            return mode!=1||slot>=0&&slot<3&&!flower[slot]&&abs(u-160-slot*240)<=64;
         }
         if(r==4)return true;
-        float next=x-speed(r)*12;
-        return safe(x,r)&&safe(next,r);
+        if(water(r)){
+            float after=u+speed(r)*JUMP_TICKS;
+            return distanceAt(u,r,t+delay)<97&&after>=20&&after<=780;
+        }
+        return safeAt(u,r,t+delay)&&safeAt(u-speed(r)*12,r,t+delay);
+    }
+    int signal(){
+        if(result!=0||row==0||jump>0||cool>0)return HIDDEN;
+        if(!landing(row-1))return WAIT;
+        // 逐帧预测等待期间的漂移，避免浮台边沿一次乘法与连续位移的舍入差异。
+        float u=x,drift=water(row)?speed(row):0;
+        for(int i=1;i<=WARNING_TICKS;i++){
+            u+=drift;
+            if((mode==2&&t+i>=7200)||!safeAt(u,row,t+i)||!landingAt(u,row-1,i))return CLOSING;
+        }
+        return OPEN;
+    }
+    @Override public String visibleState(){
+        int light=signal();
+        return "row="+row+" x="+x+" green="+(light==OPEN)+" signal="+
+                (light==OPEN?"green":light==CLOSING?"closing":light==WAIT?"wait":"off")+
+                " cool="+cool+" jump="+jump+" hearts="+hearts;
+    }
+    // 逻辑坐标已在目的格，绘制时只扣除尚未走完的格距，漂移只计算一次。
+    float distanceLeft(){
+        float f=jump/(float)JUMP_TICKS;
+        return 68*f*f*(3-2*f);
+    }
+    float arc(){
+        if(hop==0)return sinf(jump*.39f);
+        float f=jump/(float)JUMP_TICKS;return 4*f*(1-f);
+    }
+    float spriteX(){return hop==0?x:x-DX[hop-1]*distanceLeft();}
+    float spriteY(){
+        if(hop==0)return y(row)-8*arc();
+        int dy=DY[hop-1];
+        return y(row)-dy*distanceLeft()-(dy==0?8:4)*arc();
+    }
+    void cue(P p){
+        int light=signal();if(light==HIDDEN)return;
+        float v=y(row-1);
+        int c=light==OPEN?M:light==CLOSING?O:Y;
+        p.ring(x,v,17,3,c,INK);
+        if(light==OPEN)p.poly(c,x-9,v+5,x,v-7,x+9,v+5);
+        else if(light==CLOSING){
+            for(int i=-1;i<=1;i+=2){
+                float tip=v+4*i-4;
+                p.line(x-7,tip+5,x,tip,3,c);p.line(x,tip,x+7,tip+5,3,c);
+            }
+        }else p.line(x-7,v,x+7,v,4,c);
+        if(row==4||row==8){
+            float u=x+(x<400?94:-94);
+            p.box(u-48,y(row)-16,96,32,INK,13);
+            p.text(light==OPEN?"可以跳":light==CLOSING?"时机将过":"等一等",u,y(row),19,c);
+        }
     }
     void frog(P p){
         for(int d=-1;d<=1;d+=2){
@@ -128,14 +190,8 @@ public final class Play extends Game {
             }
         }
         if(mode==2)for(int j=0;j<53;j++)p.dot((j*141+t*.31f)%805,(j*63+t*.74f)%650,1+j%3,W);
-        if(row>0&&cool==0&&jump==0){
-            float v=y(row-1);
-            boolean ok=landing(row-1);
-            p.ring(x,v,16,3,ok?M:Y,INK);
-            if(ok)p.poly(M,x-9,v+5,x,v-7,x+9,v+5);
-            else p.line(x-7,v,x+7,v,4,Y);
-        }
-        if(water(row)){
+        cue(p);
+        if(water(row)&&jump==0){
             int d=speed(row)>0?1:-1;
             float edge=d>0?780-x:x-20;
             int c=edge<abs(speed(row))*36?Y:W;
@@ -145,8 +201,8 @@ public final class Play extends Game {
             p.line(-10,0,6,0,3,c);p.poly(c,11,0,1,-7,1,7);
             p.pop();
         }
-        if(cool>0)p.ring(x,y(row),30+cool%8,3,Y,0x24724a);
-        p.at(x,y(row)-8*sinf(jump*.39f),1+.24f*sinf(jump*.39f));frog(p);p.pop();
+        if(cool>0)p.ring(x,y(row),30+cool*.2f,3,Y,0x24724a);
+        p.at(spriteX(),spriteY(),1+(hop==0?.24f:.15f)*arc());frog(p);p.pop();
     }
     public void cover(P p){
         p.grad(0x188096,0x122f65);p.at(360,327,2);raft(p,0,0);p.pop();

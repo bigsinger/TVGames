@@ -676,6 +676,8 @@ public final class GameActivity extends ControllerActivity implements BoardView.
     @Override public void dump(String prefix, java.io.FileDescriptor fd, java.io.PrintWriter out, String[] args) {
         super.dump(prefix, fd, out, args);
         if (engine != null) out.println(prefix + "TVG legacy=mines paused=" + paused + " menu=" + (modal != null)
-                + " opened=" + engine.getOpenedCount() + " flags=" + engine.getFlagCount() + " cell=" + row + "," + col);
+                + " opened=" + engine.getOpenedCount() + " flags=" + engine.getFlagCount() + " cell=" + row + "," + col
+                + " level=" + (engine.getDifficulty().ordinal() + 1)
+                + " muted=" + !soundEnabled + " audio=" + sounds.played());
     }
 }

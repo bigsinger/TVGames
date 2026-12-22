@@ -93,7 +93,7 @@ public final class Play extends Game {
         if(!first||z<0||locked())return;
         idle=0;
         if(picked)for(int k=0;k<4;k++)if(z!=cur&&next(cur,k)==z){exchange(z);return;}
-        picked=z!=cur||!picked;cur=z;
+        picked=z!=cur||!picked;cur=z;fx(0);
     }
     void collapse(){
         for(int i=0;i<8;i++){

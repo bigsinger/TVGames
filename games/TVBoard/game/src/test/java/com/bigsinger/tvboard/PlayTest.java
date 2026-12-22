@@ -27,6 +27,25 @@ public class PlayTest {
         assertTrue(r.legal(a,28,19,1));assertEquals(0,r.moved(a,28,19,2)[27]);
         a[8]=6;a[0]=0;assertEquals(5,r.moved(a,8,0,5)[0]);
     }
+    @Test public void captureSoundsDistinguishInvalidMovesAndGiveCheckPriority(){
+        Play x=new Play();x.start(3,3);x.key(Game.A);
+        x.royalMove(64,19,Royal.Q);assertEquals(2,x.sound); // 炮无炮架
+        x.royalMove(64,1,Royal.Q);assertEquals(3,x.sound);  // 隔炮吃马
+        Play p=new Play();p.start(0,3);p.key(Game.A);
+        p.royalMove(52,36,Royal.Q);assertEquals(5,p.sound);
+        p.royalMove(11,27,Royal.Q);p.royalMove(36,27,Royal.Q);assertEquals(3,p.sound);
+        p.royalMove(6,21,Royal.Q);p.royalMove(61,25,Royal.Q);p.royalMove(10,18,Royal.Q);
+        p.royalMove(25,18,Royal.Q);assertEquals("将军",p.note);assertEquals(8,p.sound);
+    }
+    @Test public void enPassantAndGoCaptureSoundEvenOnEmptyDestinations(){
+        Play p=new Play();p.start(0,3);p.key(Game.A);
+        p.royalMove(52,36,Royal.Q);p.royalMove(8,16,Royal.Q);
+        p.royalMove(36,28,Royal.Q);p.royalMove(11,27,Royal.Q);
+        p.royalMove(28,19,Royal.Q);assertEquals(0,p.board[27]);assertEquals(3,p.sound);
+        Play go=new Play();go.start(4,3);go.key(Game.A);
+        go.place(1);go.place(0);assertEquals(5,go.sound);
+        go.place(9);assertEquals(0,go.board[0]);assertEquals(3,go.sound);
+    }
     @Test public void mateAndPin(){
         Play p=new Play();p.start(0,2026);p.key(4);
         p.royalMove(53,45,2);p.royalMove(12,28,2);p.royalMove(54,38,2);p.royalMove(3,39,2);

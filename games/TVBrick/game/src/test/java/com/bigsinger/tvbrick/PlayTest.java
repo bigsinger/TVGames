@@ -15,6 +15,34 @@ public class PlayTest {
         assertTrue(g.previewX(180)<g.previewX(106));
         assertTrue(g.bar+g.width()/2f<=790);
     }
+    @Test public void landingMatchesRealWallBounceInAllModes() throws Exception {
+        for(int mode=0;mode<5;mode++)for(int side:new int[]{-1,1}){
+            Play g=new Play();g.start(mode,42);
+            Play.Ball b=new Play.Ball(400+side*378,460,.8f*side,.6f);g.balls.add(b);
+            byte[] before=g.snapshot();Play.Landing hit=g.landing();
+            assertNotNull(hit);assertFalse(hit.ready);assertArrayEquals(before,g.snapshot());
+            g.move(hit.x);assertTrue(g.landing().ready);
+            for(int n=1;n<hit.frames;n++)g.tick();
+            assertTrue(b.w>0);g.tick();
+            assertTrue(b.w<0);assertEquals(0f,b.v,.00001f);
+        }
+    }
+    @Test public void landingChoosesFirstArrivalAndAccountsForExpiringWidth(){
+        Play g=new Play();g.start(2,42);
+        g.balls.add(new Play.Ball(490,530,0,1));
+        g.balls.add(new Play.Ball(200,540,.9f,.43f));
+        g.wide=7;Play.Landing hit=g.landing();
+        assertEquals(490f,hit.x,0f);assertEquals(7,hit.frames);assertFalse(hit.ready);
+        g.wide=8;assertTrue(g.landing().ready);
+    }
+    @Test public void landingHidesWhileRisingInsideBricksOrPastThePaddle(){
+        Play g=new Play();g.start(0,42);
+        g.balls.add(new Play.Ball(300,450,0,-1));
+        g.balls.add(new Play.Ball(300,190,0,1));
+        g.balls.add(new Play.Ball(300,574.5f,0,1));
+        g.balls.add(new Play.Ball(300,611,0,1));
+        assertNull(g.landing());assertTrue(g.visibleState().contains("landing=none"));
+    }
     @Test public void coreCooldownPreventsDoubleDamageButBothBallsBounce(){
         Play g=new Play();g.start(4,2);
         for(int i=0;i<2;i++){

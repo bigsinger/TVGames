@@ -7,6 +7,7 @@ import static java.lang.Math.*;
 
 public final class Play extends Game {
     @Override public String guide(){return "左右调角度，上下调力度，观察虚线和风向再发射。\n瞄准支撑点。分裂与震爆模式可在空中再次按 OK。";}
+    @Override public boolean sideNotice(){return true;}
     @Override public int instrument(){return SLING;}
     private static final long serialVersionUID=1;
     public Play(){

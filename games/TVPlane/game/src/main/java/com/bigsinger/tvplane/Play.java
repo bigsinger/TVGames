@@ -35,9 +35,15 @@ public final class Play extends Game {
     }
     void hud(){
         status="装甲 "+hp+"/5   火力 "+power;
+        if(hp==0){
+            detail="装甲耗尽";
+            confirm="已撤离";
+            return;
+        }
         detail=shield>0?"护盾生效中":energy==480?"护盾已就绪":"充能 "+(energy*100/480)+"%";
     }
     public void key(int k){
+        if(result!=0)return;
         if(k==A){
             if(energy<480)return;
             energy=0;shield=max(shield,75);hud();fx(8);
@@ -94,8 +100,14 @@ public final class Play extends Game {
     }
     void hurt(){
         if(shield>0||result!=0)return;
-        streak=0;power=max(1,power-1);shield=106;
-        explode(x,y,16);fx(3);if(--hp==0){note="舰队撤离";end(false);}
+        streak=0;power=max(1,power-1);
+        explode(x,y,16);fx(3);
+        // 只在战机能继续作战时给受击保护，避免结算画面重新亮起护盾。
+        if(--hp>0){shield=106;return;}
+        notice=0;
+        note="装甲耗尽  ·  "+(mode==2?"击破 "+kills+" 艘旗舰":"击落 "+kills+" 架");
+        end(false);
+        hud();
     }
     void destroy(int i){
         Unit e=enemies.remove(i);
